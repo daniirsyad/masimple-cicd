@@ -3,8 +3,8 @@ from werkzeug.security import generate_password_hash
 
 from app.extensions import db
 from app.models import (
-    Builder,
     BuildBatch,
+    Builder,
     ChangeType,
     Dockerfile,
     GitSource,
@@ -366,9 +366,8 @@ class TestEditFormBranchChoicesSurviveAMissingClone:
         _fake_git_provider.branches = []  # simulates a missing local clone
 
         with app.app_context():
-            builder = _make_builder(base_entities, name="b1", default_branch="release/1.0")
+            _make_builder(base_entities, name="b1", default_branch="release/1.0")
             db.session.commit()
-            builder_id = builder.id
 
         response = builder_client.get("/builders/")
         assert response.status_code == 200
@@ -382,7 +381,7 @@ class TestEditFormBranchChoicesSurviveAMissingClone:
         _fake_git_provider.branches = ["main", "develop"]
 
         with app.app_context():
-            builder = _make_builder(base_entities, name="b1", default_branch="main")
+            _make_builder(base_entities, name="b1", default_branch="main")
             db.session.commit()
 
         response = builder_client.get("/builders/")

@@ -55,7 +55,7 @@ class BuildEngine(ABC):
         afterward via `RegistryProvider.push_image()`.
         """
 
-    def cleanup_local_image(self, tag):
+    def cleanup_local_image(self, tag):  # noqa: B027  optional hook, default no-op
         """Remove a build's locally-loaded image after it's been pushed, so
         this app's own container/daemon storage doesn't grow by a full image
         on every single build forever — confirmed in practice reaching
@@ -167,7 +167,7 @@ class DockerBuildEngine(BuildEngine):
             _emit(f"ERROR: {error}\n")
             return BuildResult(success=False, image_id=None, tags=tags, log="".join(log_lines), error=error)
 
-        for line in process.stdout:
+        for line in process.stdout:  # type: ignore[union-attr]  # stdout=PIPE: never None
             _emit(line)
         process.wait()
 
@@ -180,7 +180,7 @@ class DockerBuildEngine(BuildEngine):
             success=True, image_id=image_id, tags=tags, log="".join(log_lines), image_size=image_size
         )
 
-    def cleanup_local_image(self, tag):
+    def cleanup_local_image(self, tag):  # noqa: B027  optional hook, default no-op
         try:
             self.client.images.remove(image=tag, force=True)
         except docker.errors.ImageNotFound:
@@ -415,7 +415,7 @@ class KanikoBuildEngine(BuildEngine):
             process = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         except OSError as exc:
             raise RuntimeError(f"Failed to start kubectl logs: {exc}") from None
-        for line in process.stdout:
+        for line in process.stdout:  # type: ignore[union-attr]  # stdout=PIPE: never None
             emit(line)
         process.wait()
         # kubectl logs' own exit code only reflects whether it could attach

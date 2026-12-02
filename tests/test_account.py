@@ -1,6 +1,5 @@
 from werkzeug.security import check_password_hash
 
-from app.extensions import db
 from app.models import ActivityLog, User
 
 ADMIN_PASSWORD = "AdminPass123!"

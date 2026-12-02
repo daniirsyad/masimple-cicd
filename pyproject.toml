@@ -1,0 +1,24 @@
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["migrations"]  # Alembic-generated, not hand-edited
+
+[tool.ruff.lint]
+# pyflakes + syntax errors, bugbear (likely bugs), import order.
+select = ["E4", "E7", "E9", "F", "B", "I"]
+# zip(strict=) everywhere is noise here; the lists zipped are built together.
+ignore = ["B905"]
+
+[tool.mypy]
+python_version = "3.12"
+files = ["app/services", "app/utils"]
+ignore_missing_imports = true
+check_untyped_defs = true
+warn_unused_ignores = true
+follow_imports = "silent"  # report errors only in `files`
+
+# Flask-SQLAlchemy's db.Model is built at runtime: mypy can't see it, so
+# models are treated as Any (their columns and relationships aren't checked).
+[[tool.mypy.overrides]]
+module = ["app.models", "app.models.*"]
+follow_imports = "skip"

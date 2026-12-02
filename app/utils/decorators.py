@@ -1,7 +1,9 @@
 from functools import wraps
 
-from flask import abort, current_app, render_template, request, session
+from flask import abort, render_template, request, session
 from flask_login import current_user
+
+from app.extensions import login_manager
 
 
 def _permission_denied_message(code):
@@ -24,7 +26,7 @@ def permission_required(code):
         @wraps(view_func)
         def wrapped(*args, **kwargs):
             if not current_user.is_authenticated:
-                return current_app.login_manager.unauthorized()
+                return login_manager.unauthorized()
             if not current_user.has_permission(code):
                 abort(403, description=_permission_denied_message(code))
             return view_func(*args, **kwargs)
@@ -42,7 +44,7 @@ def role_required(name):
         @wraps(view_func)
         def wrapped(*args, **kwargs):
             if not current_user.is_authenticated:
-                return current_app.login_manager.unauthorized()
+                return login_manager.unauthorized()
             if not current_user.has_role(name):
                 abort(403, description=f"This requires the {name} role.")
             return view_func(*args, **kwargs)

@@ -3,8 +3,8 @@ from datetime import datetime, timedelta
 
 from app.extensions import db
 from app.models import (
-    Builder,
     BuildBatch,
+    Builder,
     Dockerfile,
     ErrorLog,
     GitSource,

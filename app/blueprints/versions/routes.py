@@ -5,7 +5,7 @@ from flask import flash, redirect, render_template, url_for
 from app.blueprints.versions import versions_bp
 from app.blueprints.versions.forms import VersionForm
 from app.extensions import db
-from app.models import Builder, BuildBatch, ImageBuild, Version, VersionType
+from app.models import BuildBatch, Builder, ImageBuild, Version, VersionType
 from app.models.version import version_version_links
 from app.services.build.worker import fail_queued_builds
 from app.utils.decorators import permission_required

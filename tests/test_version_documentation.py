@@ -5,8 +5,8 @@ from werkzeug.security import generate_password_hash
 
 from app.extensions import db
 from app.models import (
-    Builder,
     BuildBatch,
+    Builder,
     ChangeType,
     GitSource,
     ImageBuild,
@@ -246,7 +246,7 @@ class TestDocumentationFilters:
             }
 
     def test_filters_by_version(self, doc_client, app, base_entities):
-        ids = self._make_two_batches(app, base_entities)
+        self._make_two_batches(app, base_entities)
         with app.app_context():
             other_version_type = VersionType(name="STAGING")
             db.session.add(other_version_type)

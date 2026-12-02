@@ -65,7 +65,7 @@ class HelmChart:
     version: str
     username: str = ""
     password: str = ""
-    archive: bytes = None  # an uploaded .tgz instead of a repo
+    archive: bytes | None = None  # an uploaded .tgz instead of a repo
 
     @property
     def is_oci(self):
@@ -230,7 +230,7 @@ def read_chart_archive(data):
                 )
             if chart_files[0].size > MAX_CHART_YAML_BYTES:
                 raise ChartArchiveError("Chart.yaml is too large.")
-            chart_yaml = yaml.safe_load(archive.extractfile(chart_files[0]).read()) or {}
+            chart_yaml = yaml.safe_load(archive.extractfile(chart_files[0]).read()) or {}  # type: ignore[union-attr]  # a file member: never None
     except (tarfile.TarError, OSError, EOFError):
         raise ChartArchiveError(
             "This isn't a .tgz or .zip file. Create one with `helm package <chart-folder>`."
@@ -270,7 +270,7 @@ def read_chart_values(data):
             if member.isfile() and member.name.count("/") == 1 and member.name.endswith("/values.yaml"):
                 if member.size > MAX_CHART_YAML_BYTES:
                     raise ChartArchiveError("values.yaml is too large to show.")
-                return archive.extractfile(member).read().decode("utf-8", errors="replace")
+                return archive.extractfile(member).read().decode("utf-8", errors="replace")  # type: ignore[union-attr]  # a file member: never None
     return ""
 
 
@@ -284,13 +284,13 @@ def values_from_templates(data):
     Names only: what they should be set to isn't in the chart.
     ponytail: `index .Values "x"` and values passed through `include`/`tpl`
     aren't seen."""
-    tree = {}
+    tree: dict = {}
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as archive:
         for member in archive.getmembers():
             parts = member.name.split("/")
             if not member.isfile() or len(parts) < 3 or parts[1] != "templates" or member.size > MAX_CHART_YAML_BYTES:
                 continue
-            text = archive.extractfile(member).read().decode("utf-8", errors="replace")
+            text = archive.extractfile(member).read().decode("utf-8", errors="replace")  # type: ignore[union-attr]  # a file member: never None
             for match in _VALUES_REF_RE.finditer(text):
                 node = tree
                 *parents, leaf = match.group(1).strip(".").split(".")

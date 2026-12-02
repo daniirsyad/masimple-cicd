@@ -1,11 +1,22 @@
 import pytest
 import requests
+from flask import url_for
 from werkzeug.security import generate_password_hash
 
 from app.extensions import db
-from flask import url_for
-
-from app.models import BuildBatch, ChangeType, DeploymentRun, Role, User, Version, VersionType, Workflow, WorkflowRun, WorkflowStep, WorkflowStepRun
+from app.models import (
+    BuildBatch,
+    ChangeType,
+    DeploymentRun,
+    Role,
+    User,
+    Version,
+    VersionType,
+    Workflow,
+    WorkflowRun,
+    WorkflowStep,
+    WorkflowStepRun,
+)
 from app.services.discord.client import DiscordClient
 from app.services.discord.helpers import (
     notify_awaiting_review,

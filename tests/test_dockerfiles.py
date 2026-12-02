@@ -2,7 +2,18 @@ import pytest
 from werkzeug.security import generate_password_hash
 
 from app.extensions import db
-from app.models import Builder, Dockerfile, GitSource, Permission, RegistryTarget, Repository, Role, User, Version, VersionType
+from app.models import (
+    Builder,
+    Dockerfile,
+    GitSource,
+    Permission,
+    RegistryTarget,
+    Repository,
+    Role,
+    User,
+    Version,
+    VersionType,
+)
 
 DOCKERFILE_PASSWORD = "DockerfilePass123!"
 

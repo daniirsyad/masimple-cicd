@@ -6,8 +6,8 @@ from flask_login import current_user, login_required
 from app.blueprints.main import main_bp
 from app.models import (
     ActivityLog,
-    Builder,
     BuildBatch,
+    Builder,
     DeploymentManifest,
     DeploymentRun,
     DeploymentServer,

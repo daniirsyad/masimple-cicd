@@ -235,8 +235,9 @@ def _detect_yaml(manifest, provider, result):
                     return obj
         return None
 
-    marker_values = {}
-    found, missing = [], []
+    marker_values: dict = {}
+    found: list = []
+    missing: list = []
     for doc in docs:
         live = _live_for(doc)
         (found if live is not None else missing).append(_doc_label(doc))
@@ -287,7 +288,7 @@ def _detect_helm(manifest, provider, result):
         values_doc = yaml.safe_load(marked) or {}
     except yaml.YAMLError as exc:
         raise RuntimeError(f"The values file can't be read: {exc}") from None
-    marker_values = {}
+    marker_values: dict = {}
     for path, template in _locators(values_doc):
         marker_values.update(_extract(template, _lookup(info["values"], path)) or {})
 

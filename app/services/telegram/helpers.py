@@ -1,5 +1,10 @@
 from app.models import User
-from app.services.bot_shared import _deploy_label, _is_workflow_driven_batch, _is_workflow_driven_run, format_review_summary
+from app.services.bot_shared import (
+    _deploy_label,
+    _is_workflow_driven_batch,
+    _is_workflow_driven_run,
+    format_review_summary,
+)
 from app.services.telegram.client import TelegramNotifier
 from app.utils.crypto import decrypt
 from app.utils.error_logger import log_error

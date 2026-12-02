@@ -1,5 +1,4 @@
 import uuid
-from datetime import datetime
 
 from flask import abort, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user

@@ -102,7 +102,7 @@ class ECRProvider(RegistryProvider):
 
     def list_tags(self, repository):
         repository_name = self._repository_path(repository)
-        tags = []
+        tags: list[str] = []
         try:
             paginator = self._client.get_paginator("list_images")
             for page in paginator.paginate(repositoryName=repository_name, filter={"tagStatus": "TAGGED"}):

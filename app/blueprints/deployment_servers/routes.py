@@ -8,7 +8,12 @@ from app.blueprints.deployment_servers.forms import DeploymentServerForm
 from app.extensions import db
 from app.models import DeploymentExecution, DeploymentServer, Role
 from app.models.deployment_manifest import deployment_manifest_servers
-from app.services.deployment.helpers import API_CONNECTION_TYPE, KUBE_CONNECTION_TYPE, encode_api_credentials, provider_for_server
+from app.services.deployment.helpers import (
+    API_CONNECTION_TYPE,
+    KUBE_CONNECTION_TYPE,
+    encode_api_credentials,
+    provider_for_server,
+)
 from app.services.deployment.worker import fail_queued_executions
 from app.utils.crypto import encrypt
 from app.utils.decorators import permission_required

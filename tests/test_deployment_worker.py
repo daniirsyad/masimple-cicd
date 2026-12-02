@@ -5,8 +5,8 @@ from sqlalchemy import event
 
 from app.extensions import db
 from app.models import (
-    Builder,
     BuildBatch,
+    Builder,
     DeploymentExecution,
     DeploymentManifest,
     DeploymentManifestVersionBinding,
@@ -760,7 +760,7 @@ class TestRestartAction:
         )
         entities = _make_entities(app)
         with app.app_context():
-            manifest_id, server_id = entities["manifest_id"], entities["server_ids"][0]
+            manifest_id, _server_id = entities["manifest_id"], entities["server_ids"][0]
             manifest = DeploymentManifest.query.get(manifest_id)
 
             deploy_run, _count = enqueue_deployment_run(manifests=[manifest], triggered_by=None)

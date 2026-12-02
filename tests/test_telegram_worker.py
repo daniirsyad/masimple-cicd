@@ -4,7 +4,6 @@ Same white-box style as tests/test_workflow_worker.py: _tick() is called
 directly with TelegramNotifier's outbound methods monkeypatched, rather than
 spinning a real thread or hitting the real Telegram API.
 """
-import uuid
 
 import pytest
 from werkzeug.security import generate_password_hash
@@ -12,8 +11,8 @@ from werkzeug.security import generate_password_hash
 from app.extensions import db
 from app.models import (
     ActivityLog,
-    Builder,
     BuildBatch,
+    Builder,
     ChangeType,
     DeploymentExecution,
     DeploymentManifest,
@@ -21,7 +20,6 @@ from app.models import (
     DeploymentServer,
     GitSource,
     ImageBuild,
-    Object,
     Permission,
     RegistryTarget,
     Repository,
@@ -748,7 +746,7 @@ class TestStopCommandAndCallback:
             manifest_id = manifest.id
 
         _enable_bot(app)
-        calls = _patch_notifier(monkeypatch)
+        _patch_notifier(monkeypatch)
         _patch_updates(monkeypatch, [_callback_update(1, "600", f"stop:{manifest_id}")])
 
         _tick(app)

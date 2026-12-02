@@ -8,6 +8,7 @@ custom_id/select value) stays behaviorally identical; both providers'
 helpers.py import the notification dedup-guard helpers at the bottom.
 """
 import hashlib
+from typing import Any
 
 from app.models import Builder, DeploymentManifest, WorkflowStepRun
 from app.services.build.prefill import compute_build_prefill
@@ -21,7 +22,7 @@ from app.services.build.versioning import BUMP_TYPES
 # check is_active" (stop/restart); False means "check is_active first, act
 # on every target server unconditionally" (deploy/update — an update IS a
 # deploy, see enqueue_deployment_run's own docstring).
-DEPLOY_ACTIONS = {
+DEPLOY_ACTIONS: dict[str, dict[str, Any]] = {
     "deploy": {"permission": "deployment.deploy", "activity": "TRIGGER_DEPLOYMENT_RUN", "verb": "deployment", "teardown": False},
     "update": {"permission": "deployment.update", "activity": "TRIGGER_DEPLOYMENT_UPDATE", "verb": "update", "teardown": False},
     "stop": {"permission": "deployment.stop", "activity": "TRIGGER_DEPLOYMENT_STOP", "verb": "stop", "teardown": True},
@@ -90,7 +91,7 @@ def _groups_among(manifests):
     member here, since a single-member "group" button/option would just
     duplicate that manifest's own individual entry.
     """
-    groups = {}
+    groups: dict = {}
     for manifest in manifests:
         if manifest.group_name:
             groups.setdefault(manifest.group_name, []).append(manifest)

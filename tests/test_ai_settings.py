@@ -2,7 +2,7 @@ import pytest
 from werkzeug.security import generate_password_hash
 
 from app.extensions import db
-from app.models import AIProviderConfig, ChangeType, Object, PromptTemplate, Permission, Role, User
+from app.models import AIProviderConfig, ChangeType, Object, Permission, PromptTemplate, Role, User
 from app.utils.crypto import decrypt
 
 AI_PASSWORD = "AiPass123!"

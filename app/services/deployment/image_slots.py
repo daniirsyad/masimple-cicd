@@ -82,13 +82,14 @@ def _same_repository(a, b):
 def find_image_slots(content):
     """[{id, path, kind, value, key, builder_id, start, end, repo_start, repo_end}]
     for every image that isn't a placeholder yet. Raises yaml.YAMLError."""
-    nodes = []
+    nodes: list = []
     for document in yaml.compose_all(_mask(content or "")):
         if document is not None:
             _walk(document, [], nodes)
 
     repos = _builder_repositories()
-    slots, used_keys = [], set()
+    slots: list = []
+    used_keys: set[str] = set()
     for kind, path, node, repo_node in nodes:
         start, end = node.start_mark.index, node.end_mark.index
         if "{{SYS:" in content[start:end]:

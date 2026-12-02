@@ -13,10 +13,10 @@ from app.services.ai.prompt import render_default_prompt
 from app.services.build.factory import get_build_engine
 from app.services.build.history import get_last_built_commit
 from app.services.build.versioning import bump_version
-from app.services.git.helpers import provider_for_git_source
-from app.services.registry.factory import get_registry_provider
 from app.services.discord.helpers import notify_build_finished as discord_notify_build_finished
 from app.services.discord.helpers import notify_build_started as discord_notify_build_started
+from app.services.git.helpers import provider_for_git_source
+from app.services.registry.factory import get_registry_provider
 from app.services.telegram.helpers import notify_build_finished, notify_build_started
 from app.utils.crypto import decrypt
 from app.utils.error_logger import log_error
@@ -535,7 +535,7 @@ def _run_build(app, build_id):
         if build is None:
             return
 
-        log_buffer = []
+        log_buffer: list[str] = []
 
         def flush_log():
             # Postgres text columns reject NUL bytes outright; engine subprocess

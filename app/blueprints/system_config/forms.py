@@ -2,7 +2,7 @@ import zoneinfo
 
 from flask_wtf import FlaskForm
 from wtforms import BooleanField, IntegerField, SelectField, StringField, SubmitField
-from wtforms.validators import DataRequired, Length, NumberRange, Optional, Regexp, URL
+from wtforms.validators import URL, DataRequired, Length, NumberRange, Optional, Regexp
 
 TIMEZONE_CHOICES = [(tz, tz) for tz in sorted(zoneinfo.available_timezones())]
 

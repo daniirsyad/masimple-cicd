@@ -1,13 +1,18 @@
 import pytest
 import requests
+from werkzeug.security import generate_password_hash
 
 from app.extensions import db
 from app.models import ChangeType, Role, User, Workflow, WorkflowRun, WorkflowStep, WorkflowStepRun
 from app.services.telegram.client import TelegramNotifier
-from app.services.telegram.helpers import notify_awaiting_review, notify_run_finished, notify_security_contact, notify_user
+from app.services.telegram.helpers import (
+    notify_awaiting_review,
+    notify_run_finished,
+    notify_security_contact,
+    notify_user,
+)
 from app.utils.crypto import encrypt
 from app.utils.system_config import get_system_config
-from werkzeug.security import generate_password_hash
 
 
 class _FakeResponse:

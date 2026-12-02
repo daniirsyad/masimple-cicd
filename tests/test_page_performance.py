@@ -7,8 +7,8 @@ from flask import url_for
 
 from app.extensions import db
 from app.models import (
-    Builder,
     BuildBatch,
+    Builder,
     DeploymentManifest,
     DeploymentManifestVersionBinding,
     DeploymentServer,

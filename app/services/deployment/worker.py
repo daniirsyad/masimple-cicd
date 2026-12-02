@@ -15,8 +15,8 @@ from sqlalchemy.orm import contains_eager, joinedload
 
 from app.extensions import db
 from app.models import DeploymentExecution, DeploymentRun
-from app.services.deployment.helpers import provider_for_server
 from app.services.deployment.helm import HelmChart
+from app.services.deployment.helpers import provider_for_server
 from app.services.deployment.resolver import UnresolvedPlaceholderError, resolve_manifest
 from app.services.discord.helpers import notify_deploy_finished as discord_notify_deploy_finished
 from app.services.discord.helpers import notify_deploy_started as discord_notify_deploy_started
@@ -406,7 +406,7 @@ def _run_deployment(app, execution_id):
         if execution is None:
             return
 
-        log_lines = []
+        log_lines: list[str] = []
 
         def flush_log():
             execution.log = "".join(log_lines)

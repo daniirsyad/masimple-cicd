@@ -5,13 +5,13 @@ from werkzeug.security import generate_password_hash
 
 from app.extensions import db
 from app.models import (
-    Builder,
     BuildBatch,
+    Builder,
     GitSource,
     ImageBuild,
     Permission,
-    Repository,
     RegistryTarget,
+    Repository,
     Role,
     User,
     Version,

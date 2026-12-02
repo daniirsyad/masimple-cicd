@@ -26,7 +26,17 @@ import time
 import uuid
 
 from app.extensions import db
-from app.models import Builder, ChangeType, DeploymentManifest, Object, User, Version, Workflow, WorkflowRun, WorkflowStepRun
+from app.models import (
+    Builder,
+    ChangeType,
+    DeploymentManifest,
+    Object,
+    User,
+    Version,
+    Workflow,
+    WorkflowRun,
+    WorkflowStepRun,
+)
 from app.services.bot_shared import (
     BUILD_GROUP_ACTIONS,
     DEPLOY_ACTIONS,
@@ -35,7 +45,6 @@ from app.services.bot_shared import (
     _accessible_with_servers,
     _build_is_ready,
     _build_prefill_for,
-    _builders_in_group,
     _currently_live,
     _group_build_prefill_for,
     _group_hash,

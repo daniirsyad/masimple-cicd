@@ -1,13 +1,14 @@
 import os
 
 from app.models import AIProviderConfig
-from app.utils.crypto import decrypt
+from app.services.ai.base import AIProvider
 from app.services.ai.claude import ClaudeProvider
 from app.services.ai.custom_api import CustomAPIProvider
 from app.services.ai.gemini import GeminiProvider
 from app.services.ai.qwen import QwenProvider
+from app.utils.crypto import decrypt
 
-_PROVIDERS = {
+_PROVIDERS: dict[str, type[AIProvider]] = {
     "qwen": QwenProvider,
     "claude": ClaudeProvider,
     "gemini": GeminiProvider,

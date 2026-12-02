@@ -1,6 +1,6 @@
 import requests
 
-from app.services.deployment.base import DeployResult, DeploymentProvider
+from app.services.deployment.base import DeploymentProvider, DeployResult
 
 REQUEST_TIMEOUT_SECONDS = 30
 

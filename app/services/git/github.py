@@ -31,7 +31,7 @@ class GitHubProvider(GitProvider):
         response = requests.get(
             f"{GITHUB_API_BASE_URL}/user/repos",
             headers={"Authorization": f"Bearer {self.token}", "Accept": "application/vnd.github+json"},
-            params={"per_page": 100, "sort": "full_name"},
+            params={"per_page": "100", "sort": "full_name"},
             timeout=10,
         )
         response.raise_for_status()

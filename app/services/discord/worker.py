@@ -29,7 +29,17 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 
 from app.extensions import db
-from app.models import Builder, ChangeType, DeploymentManifest, Object, User, Version, Workflow, WorkflowRun, WorkflowStepRun
+from app.models import (
+    Builder,
+    ChangeType,
+    DeploymentManifest,
+    Object,
+    User,
+    Version,
+    Workflow,
+    WorkflowRun,
+    WorkflowStepRun,
+)
 from app.services.bot_shared import (
     BUILD_GROUP_ACTIONS,
     DEPLOY_ACTIONS,
@@ -916,7 +926,8 @@ def _supervise(app):
             if not enabled or not bot_token:
                 if active_gateway is not None:
                     active_gateway.stop()
-                    gateway_thread.join(timeout=10)
+                    if gateway_thread is not None:
+                        gateway_thread.join(timeout=10)
                     active_gateway = None
                     active_token = None
                     gateway_thread = None
@@ -925,7 +936,8 @@ def _supervise(app):
 
             if active_gateway is not None and bot_token != active_token:
                 active_gateway.stop()
-                gateway_thread.join(timeout=10)
+                if gateway_thread is not None:
+                    gateway_thread.join(timeout=10)
                 active_gateway = None
                 gateway_thread = None
 

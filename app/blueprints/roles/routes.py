@@ -1,6 +1,6 @@
 import uuid
 
-from flask import flash, redirect, render_template, request, url_for
+from flask import flash, redirect, render_template, url_for
 
 from app.blueprints.roles import roles_bp
 from app.blueprints.roles.forms import RoleForm
@@ -11,7 +11,6 @@ from app.models.deployment_server import deployment_server_roles
 from app.models.workflow import workflow_roles
 from app.utils.decorators import permission_required
 from app.utils.logger import log_activity
-
 
 # Friendly section headings for the role permission picker (roles/list.html),
 # keyed by the resource prefix of a permission code (e.g. "builder.manage" ->

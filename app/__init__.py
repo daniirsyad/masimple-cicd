@@ -4,24 +4,36 @@ import uuid
 from datetime import timedelta
 
 from dotenv import load_dotenv
-from sqlalchemy import event
-from flask import Flask, flash, g, got_request_exception, has_request_context, jsonify, redirect, render_template, request, url_for
+from flask import (
+    Flask,
+    flash,
+    g,
+    got_request_exception,
+    has_request_context,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    url_for,
+)
 from flask_login import current_user
+from sqlalchemy import event
 from werkzeug.exceptions import Forbidden
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 load_dotenv()
 
-from config import config  # noqa: E402  must load after dotenv so env vars are set
 from app.extensions import csrf, db, login_manager, migrate  # noqa: E402
 from app.utils.crypto import CredentialEncryptionError  # noqa: E402
 from app.utils.error_logger import log_error  # noqa: E402
 from app.utils.menu_builder import menu_builder  # noqa: E402
 from app.utils.request_cache import per_request  # noqa: E402
 from app.utils.setup_status import is_setup_complete  # noqa: E402
-from app.utils.system_config import get_system_config  # noqa: E402
 from app.utils.status_words import DEPLOY_ACTION_WORDS, status_word  # noqa: E402
+from app.utils.system_config import get_system_config  # noqa: E402
 from app.utils.timezone import format_local, time_ago  # noqa: E402
+from config import config  # noqa: E402  must load after dotenv so env vars are set
+
 
 def create_app(config_name=None):
     """Application factory."""
@@ -202,36 +214,36 @@ def create_app(config_name=None):
         return render_template("errors/403.html", message=message, back_url=back_url), 403
 
     from app.blueprints.account import account_bp
+    from app.blueprints.ai_settings import ai_settings_bp
     from app.blueprints.auth import auth_bp
-    from app.blueprints.main import main_bp
-    from app.blueprints.setup import setup_bp
-    from app.blueprints.users import users_bp
-    from app.blueprints.roles import roles_bp
+    from app.blueprints.builders import builders_bp
+    from app.blueprints.deployment_manifests import deployment_manifests_bp
+    from app.blueprints.deployment_pods import deployment_pods_bp
+    from app.blueprints.deployment_runs import deployment_runs_bp
+    from app.blueprints.deployment_servers import deployment_servers_bp
+    from app.blueprints.dockerfiles import dockerfiles_bp
+    from app.blueprints.documentation import documentation_bp
+    from app.blueprints.git_sources import git_sources_bp
+    from app.blueprints.helm_charts import helm_charts_bp
+    from app.blueprints.images import images_bp
     from app.blueprints.logs import logs_bp
+    from app.blueprints.main import main_bp
     from app.blueprints.menus import menus_bp
     from app.blueprints.permissions import permissions_bp
-    from app.blueprints.ai_settings import ai_settings_bp
-    from app.blueprints.git_sources import git_sources_bp
     from app.blueprints.registries import registries_bp
-    from app.blueprints.versions import versions_bp
-    from app.blueprints.dockerfiles import dockerfiles_bp
-    from app.blueprints.builders import builders_bp
-    from app.blueprints.images import images_bp
-    from app.blueprints.documentation import documentation_bp
+    from app.blueprints.roles import roles_bp
+    from app.blueprints.setup import setup_bp
     from app.blueprints.system_config import system_config_bp
-    from app.blueprints.deployment_servers import deployment_servers_bp
-    from app.blueprints.deployment_manifests import deployment_manifests_bp
-    from app.blueprints.helm_charts import helm_charts_bp
-    from app.blueprints.deployment_runs import deployment_runs_bp
-    from app.blueprints.deployment_pods import deployment_pods_bp
+    from app.blueprints.users import users_bp
+    from app.blueprints.versions import versions_bp
     from app.blueprints.workflows import workflows_bp
     from app.blueprints.yaml_generator import yaml_generator_bp
     from app.services.build.worker import start_worker
-    from app.services.deployment.worker import start_worker as start_deployment_worker
     from app.services.deployment.worker import start_status_poller as start_deployment_status_poller
-    from app.services.workflow.worker import start_worker as start_workflow_worker
-    from app.services.telegram.worker import start_worker as start_telegram_worker
+    from app.services.deployment.worker import start_worker as start_deployment_worker
     from app.services.discord.worker import start_worker as start_discord_worker
+    from app.services.telegram.worker import start_worker as start_telegram_worker
+    from app.services.workflow.worker import start_worker as start_workflow_worker
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(main_bp)

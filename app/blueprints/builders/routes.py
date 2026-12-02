@@ -20,9 +20,9 @@ from app.models import (
     Role,
     Version,
 )
+from app.models.workflow_step import workflow_step_builders
 from app.services.build.prefill import compute_build_prefill
 from app.services.build.versioning import BUMP_TYPES
-from app.models.workflow_step import workflow_step_builders
 from app.services.build.worker import enqueue_build_batch, fail_queued_builds, get_batch_progress, get_engine_status
 from app.services.git.helpers import provider_for_git_source
 from app.utils.decorators import permission_required

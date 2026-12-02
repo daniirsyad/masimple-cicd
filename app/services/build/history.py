@@ -69,7 +69,7 @@ def commit_ranges_for_images(image_builds):
     )
     from_shas = dict(db.session.query(ImageBuild.id, previous_sha).filter(ImageBuild.id.in_(ids)))
 
-    commits = {image_id: [] for image_id in ids}
+    commits: dict[object, list] = {image_id: [] for image_id in ids}
     for commit in (
         ImageBuildCommit.query.filter(ImageBuildCommit.image_build_id.in_(ids))
         .order_by(ImageBuildCommit.committed_at)

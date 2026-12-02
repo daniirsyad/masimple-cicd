@@ -82,7 +82,7 @@ def resolve_manifest(manifest):
     successful build to resolve "latest" against.
     """
     bindings_by_key = {binding.placeholder_key: binding for binding in manifest.version_bindings}
-    resolved_versions = {}
+    resolved_versions: dict = {}
 
     def _substitute(match):
         key = placeholder_key(match)

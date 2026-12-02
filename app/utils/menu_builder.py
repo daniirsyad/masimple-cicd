@@ -47,7 +47,7 @@ def build_sidebar_menu(user, menus=None):
     all_menus = [m for m in menus if m.show_in_sidebar]
     active_url = _active_url(all_menus)
 
-    children_by_parent = {}
+    children_by_parent: dict = {}
     for menu in all_menus:
         if menu.parent_id is not None:
             children_by_parent.setdefault(menu.parent_id, []).append(menu)

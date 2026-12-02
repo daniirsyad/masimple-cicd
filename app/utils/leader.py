@@ -1,7 +1,7 @@
 from app.extensions import db
 
 # key -> the connection holding that lock, kept open for the process's life.
-_held = {}
+_held: dict[int, object] = {}
 
 
 def become_leader(app, key):

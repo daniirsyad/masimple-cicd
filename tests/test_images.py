@@ -3,8 +3,8 @@ from werkzeug.security import generate_password_hash
 
 from app.extensions import db
 from app.models import (
-    Builder,
     BuildBatch,
+    Builder,
     ErrorLog,
     GitSource,
     ImageBuild,
@@ -237,10 +237,9 @@ class TestListImages:
             db.session.add(error_log)
             db.session.flush()
             batch = _make_batch(base_entities, status="failed")
-            image_build = _make_image_build(batch, base_entities, status="failed", error_log_id=error_log.id)
+            _make_image_build(batch, base_entities, status="failed", error_log_id=error_log.id)
             db.session.commit()
             error_log_id = error_log.id
-            image_build_id = image_build.id
 
         response = image_and_logs_client.get("/images/")
         assert response.status_code == 200

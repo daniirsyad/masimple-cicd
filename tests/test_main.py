@@ -9,7 +9,6 @@ from app.models import (
     DeploymentServer,
     Permission,
     RegistryTarget,
-    Repository,
     Role,
     User,
     Version,

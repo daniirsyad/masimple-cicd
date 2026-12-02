@@ -28,6 +28,24 @@ Then ask me what to work on next rather than assuming.
 ## Current state
 
 - **1292 tests passing** (as of the last full run).
+- **This session's work, part 24**: ruff and mypy added (asked: "add
+  ruff and mypy"):
+  1. `pyproject.toml` (new): ruff `E4/E7/E9/F/B/I`, line length 120,
+     `migrations/` excluded, `B905` ignored; mypy on `app/services` +
+     `app/utils`, `check_untyped_defs`, `follow_imports = "silent"`,
+     models skipped (Any). Added `ruff`, `mypy`, `types-PyYAML`,
+     `types-requests` to `requirements-dev.txt`.
+  2. Ruff fixes: import order everywhere, unused imports/variables, two
+     `assert False` -> `raise AssertionError`, `HelmChartUpload` added to
+     `app.models.__all__`. `ruff format` not adopted (would reformat 187
+     files).
+  3. mypy started at 126 errors, none a real bug. Fixed with type hints on
+     empty containers, `HelmChart.archive: bytes | None`, typed provider
+     factories and `DEPLOY_ACTIONS`, `decorators.py` calls the
+     `login_manager` extension instead of `current_app.login_manager`, a
+     None guard on Discord's `gateway_thread.join`, GitHub `per_page` as
+     `"100"`, and `# type: ignore[union-attr]` on Popen/tarfile reads.
+  4. Both clean; 1292 tests pass; web app and worker.py start.
 - **This session's work, part 23**: the background workers moved out of
   the web process (asked whether to rewrite the app in Go/Rust; the answer
   was no, and splitting off the workers was the improvement picked):

@@ -2,7 +2,6 @@ import json
 import uuid
 
 import yaml
-
 from flask import abort, flash, jsonify, redirect, render_template, request, session, url_for
 from flask_login import current_user
 from markupsafe import Markup
@@ -21,31 +20,31 @@ from app.models import (
     ImageBuild,
     User,
 )
+from app.models.workflow_step import workflow_step_manifests
+from app.services.deployment.detect import detect as detect_on_server
+from app.services.deployment.detect import mark_detected
+from app.services.deployment.detect import public as public_detect_result
 from app.services.deployment.helm import (
     ChartArchiveError,
     HelmChart,
     HelmError,
+    add_chart_upload,
     decode_credentials,
     encode_credentials,
-    add_chart_upload,
     load_chart_upload,
     show_values,
     stored_chart_upload,
 )
-from app.services.deployment.detect import detect as detect_on_server
-from app.services.deployment.detect import mark_detected
-from app.services.deployment.detect import public as public_detect_result
 from app.services.deployment.helpers import KUBE_CONNECTION_TYPE
 from app.services.deployment.image_slots import apply_image_slots, find_image_slots
 from app.services.deployment.resolver import UnresolvedPlaceholderError, find_placeholder_keys, resolve_manifest
 from app.services.deployment.worker import (
+    current_deployments_for,
     enqueue_deployment_run,
     fail_queued_executions,
-    current_deployments_for,
     get_available_update,
     is_currently_deployed,
 )
-from app.models.workflow_step import workflow_step_manifests
 from app.utils.decorators import permission_required
 from app.utils.logger import log_activity
 

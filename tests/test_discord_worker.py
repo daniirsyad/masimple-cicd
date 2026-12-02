@@ -10,11 +10,12 @@ real Gateway connection or hitting the real Discord API. _build_executor's
 build-prefill interactions can be asserted deterministically (ack before
 compute_build_prefill, followup after) without waiting on a real thread.
 """
-import uuid
 
 import pytest
 from werkzeug.security import generate_password_hash
 
+import app.services.bot_shared as bot_shared_module
+import app.services.discord.worker as discord_worker_module
 from app.extensions import db
 from app.models import (
     Builder,
@@ -36,8 +37,6 @@ from app.models import (
     WorkflowStep,
     WorkflowStepRun,
 )
-import app.services.bot_shared as bot_shared_module
-import app.services.discord.worker as discord_worker_module
 from app.services.discord.client import DiscordClient
 from app.services.discord.worker import _group_hash, _handle_interaction
 

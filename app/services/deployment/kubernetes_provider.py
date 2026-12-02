@@ -5,10 +5,11 @@ import os
 import subprocess
 import tempfile
 import time
+from typing import Any
 
 import yaml
 
-from app.services.deployment.base import DeployResult, DeploymentProvider
+from app.services.deployment.base import DeploymentProvider, DeployResult
 from app.services.deployment.helm import (
     HelmError,
     helm_session,
@@ -407,7 +408,7 @@ class KubernetesProvider(DeploymentProvider):
             return []
         # kubectl prints a List for several objects but a bare object for one,
         # and one JSON document per input file chunk in some versions.
-        objects = []
+        objects: list = []
         decoder = json.JSONDecoder()
         text, position = process.stdout, 0
         while position < len(text):
@@ -508,7 +509,7 @@ class KubernetesProvider(DeploymentProvider):
                 bufsize=1,
             )
             try:
-                for line in process.stdout:
+                for line in process.stdout:  # type: ignore[union-attr]  # stdout=PIPE: never None
                     yield line.rstrip("\n")
             finally:
                 if process.poll() is None:
@@ -520,7 +521,7 @@ class KubernetesProvider(DeploymentProvider):
                         process.wait()
 
             if process.returncode not in (0, None):
-                stderr = (process.stderr.read() or "").strip()
+                stderr = (process.stderr.read() or "").strip()  # type: ignore[union-attr]  # stderr=PIPE
                 raise RuntimeError(stderr or f"kubectl logs -f exited with code {process.returncode}")
 
     def describe_pod(self, namespace, pod_name):
@@ -573,7 +574,7 @@ class KubernetesProvider(DeploymentProvider):
         Namespace. Reused as-is for the "edit" action too — a Namespace's
         only meaningfully-editable surface is its labels.
         """
-        manifest = {"apiVersion": "v1", "kind": "Namespace", "metadata": {"name": name}}
+        manifest: dict[str, Any] = {"apiVersion": "v1", "kind": "Namespace", "metadata": {"name": name}}
         if labels:
             manifest["metadata"]["labels"] = labels
         # JSON is valid YAML — kubectl apply -f - accepts it directly, so
@@ -1008,7 +1009,7 @@ class KubernetesProvider(DeploymentProvider):
         if not targets:
             return DeployResult(success=True, log="Release has no Deployment/StatefulSet/DaemonSet to restart.\n")
 
-        log_parts = []
+        log_parts: list[str] = []
         for kind, name, target_namespace, _labels in targets:
             try:
                 restart = self._run_kubectl(["rollout", "restart", f"{kind.lower()}/{name}", "-n", target_namespace])

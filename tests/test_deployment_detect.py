@@ -8,8 +8,8 @@ import pytest
 
 from app.extensions import db
 from app.models import (
-    Builder,
     BuildBatch,
+    Builder,
     DeploymentExecution,
     DeploymentManifest,
     DeploymentManifestVersionBinding,

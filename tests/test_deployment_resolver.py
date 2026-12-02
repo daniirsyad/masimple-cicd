@@ -1,13 +1,13 @@
 from app.extensions import db
 from app.models import (
-    Builder,
     BuildBatch,
+    Builder,
     DeploymentManifest,
     DeploymentManifestVersionBinding,
     GitSource,
     ImageBuild,
-    Repository,
     RegistryTarget,
+    Repository,
     Version,
     VersionType,
 )
@@ -177,7 +177,7 @@ class TestResolveManifest:
             manifest = DeploymentManifest.query.get(manifest_id)
             try:
                 resolve_manifest(manifest)
-                assert False, "expected UnresolvedPlaceholderError"
+                raise AssertionError("expected UnresolvedPlaceholderError")
             except UnresolvedPlaceholderError as exc:
                 assert "unbound" in str(exc)
 
@@ -191,7 +191,7 @@ class TestResolveManifest:
             manifest = DeploymentManifest.query.get(manifest_id)
             try:
                 resolve_manifest(manifest)
-                assert False, "expected UnresolvedPlaceholderError"
+                raise AssertionError("expected UnresolvedPlaceholderError")
             except UnresolvedPlaceholderError:
                 pass
 

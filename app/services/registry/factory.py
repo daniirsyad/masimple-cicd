@@ -1,9 +1,10 @@
+from app.services.registry.base import RegistryProvider
 from app.services.registry.dockerhub import DockerHubProvider
 from app.services.registry.ecr import ECRProvider
 from app.services.registry.ghcr import GHCRProvider
 from app.services.registry.harbor import HarborProvider
 
-_PROVIDERS = {
+_PROVIDERS: dict[str, type[RegistryProvider]] = {
     "dockerhub": DockerHubProvider,
     "ghcr": GHCRProvider,
     "harbor": HarborProvider,

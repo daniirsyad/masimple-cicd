@@ -21,7 +21,7 @@ def build(fields: dict) -> dict:
     enable_ingress = bool(fields.get("enable_ingress_rules"))
     enable_egress = bool(fields.get("enable_egress_rules"))
 
-    spec = {"podSelector": {"matchLabels": pod_selector} if pod_selector else {}}
+    spec: dict = {"podSelector": {"matchLabels": pod_selector} if pod_selector else {}}
 
     policy_types = []
     if enable_ingress:

@@ -11,9 +11,9 @@ from wtforms import (
     TextAreaField,
 )
 from wtforms.validators import DataRequired, Length, NumberRange, Optional
+from wtforms.widgets import CheckboxInput, ListWidget
 
 from app.services.deployment.helm import NAMESPACE_MAX, RELEASE_NAME_MAX, RELEASE_NAME_RE
-from wtforms.widgets import CheckboxInput, ListWidget
 
 
 class MultiCheckboxField(SelectMultipleField):

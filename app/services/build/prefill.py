@@ -40,8 +40,8 @@ def compute_build_prefill(builder_branches, additional_description=None):
     """
     commit_log_limit = get_system_config().commit_log_limit
 
-    all_messages = []
-    commit_list = []
+    all_messages: list[str] = []
+    commit_list: list = []
     for builder, branch in builder_branches:
         if not branch or builder.repository is None:
             continue

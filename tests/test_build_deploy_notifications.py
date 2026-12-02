@@ -3,10 +3,12 @@ app/services/telegram/helpers.py's notify_build_started/notify_build_finished
 and notify_deploy_started/notify_deploy_finished, wired into
 app/services/build/worker.py and app/services/deployment/worker.py.
 """
+from werkzeug.security import generate_password_hash
+
 from app.extensions import db
 from app.models import (
-    Builder,
     BuildBatch,
+    Builder,
     DeploymentExecution,
     DeploymentManifest,
     DeploymentManifestVersionBinding,
@@ -34,7 +36,6 @@ from app.services.deployment.worker import _run_deployment, enqueue_deployment_r
 from app.services.telegram.client import TelegramNotifier
 from app.utils.crypto import encrypt
 from app.utils.system_config import get_system_config
-from werkzeug.security import generate_password_hash
 
 
 def _enable_notifications(app):
