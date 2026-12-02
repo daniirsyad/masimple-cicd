@@ -53,4 +53,10 @@ echo "Starting application..."
 # GIL while blocked, same as any other blocking read. --timeout is bumped
 # well past the default 30s so a quiet-but-open log stream isn't mistaken
 # for a hung worker.
-exec gunicorn --bind 0.0.0.0:8000 --workers 3 --worker-class gthread --threads 8 --timeout 120 run:app
+# Access log on stdout, one line per request with its total time (%(M)s ms)
+# and the app's Server-Timing header (server ms + SQL query count), so a
+# slow page shows in `docker compose logs web` before anyone reports it.
+exec gunicorn --bind 0.0.0.0:8000 --workers 3 --worker-class gthread --threads 8 --timeout 120 \
+    --access-logfile - \
+    --access-logformat '%(t)s "%(r)s" %(s)s %(B)sB %(M)sms %({server-timing}o)s' \
+    run:app

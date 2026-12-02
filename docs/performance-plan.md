@@ -243,3 +243,15 @@ them. Dev DB server time: Deployment Manifests 44 -> 29 ms, Builders 36 -> 32
 ms, Images 22 -> 20 ms. Deployment Runs detail `undefer`s `log` (it shows
 every execution's tail); `test_run_detail_loads_execution_logs_in_one_query`
 checks it.
+
+## Production timings and polling (2026-12-02)
+
+- gunicorn's access log (stdout) prints each request's total ms and the
+  `Server-Timing` header, so slow pages show up in `docker compose logs web`.
+- Polling stays. Measured on the dev DB, each status poll is ~4 ms, 7 queries
+  and 54-126 bytes (`/images/status`, `/builders/status`,
+  `/deployment-runs/status` every 3 s, `/workflows/statuses` every 5 s,
+  paused in hidden tabs): about 0.15% of one thread per open tab. SSE under
+  gunicorn's `gthread` workers would hold one of the 24 request threads per
+  open tab instead. Revisit only together with an async server (gevent or
+  uvicorn).

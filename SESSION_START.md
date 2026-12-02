@@ -28,6 +28,17 @@ Then ask me what to work on next rather than assuming.
 ## Current state
 
 - **1292 tests passing** (as of the last full run).
+- **This session's work, part 26**: production timings and the SSE
+  question (asked: "do next until finished", items 4 and 5 of the list):
+  1. gunicorn access log on stdout (`entrypoint.sh`): time, request,
+     status, bytes, total ms and the `Server-Timing` header (app ms + query
+     count) per request. Slowest-requests one-liner in CLAUDE.md
+     Performance. Every status poll is a line too (one per 3 s per open
+     tab): `grep -v /status` to hide them.
+  2. SSE instead of polling: not done, by measurement. The four status
+     polls cost 4-4.5 ms, 7 queries, 54-126 bytes each; SSE under `gthread`
+     holds a thread per open tab (24 in total). Written into CLAUDE.md and
+     `docs/performance-plan.md`.
 - **This session's work, part 25**: large columns kept out of list
   queries (asked: "do #3", from a list of improvements):
   1. Measured the dev DB: `error_logs.traceback` 20 MB / 3475 rows (the
