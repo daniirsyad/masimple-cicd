@@ -624,7 +624,10 @@ backs the forgot-password flow: single-use, 15-minute expiry.
 - **`/helm-charts`** (`deployment_manifest.view` to list and download,
   `.manage` to upload and delete; under Deployment in the sidebar) — the
   shared uploaded Helm charts: one row per chart version (file, size, when
-  uploaded), how many manifests use it, Download (the stored `.tgz`),
+  uploaded), how many manifests use it, View values (the chart's own
+  values.yaml, read from the stored archive in memory by
+  `read_chart_values()`, loaded when its dialog first opens), Download
+  (the stored `.tgz`),
   Upload (same checks as the manifest form; the same file again adds
   nothing), Delete (fails those manifests' queued deploys and leaves them
   "Needs a new chart").

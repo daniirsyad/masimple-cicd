@@ -261,6 +261,18 @@ def read_chart_archive(data):
     }
 
 
+
+def read_chart_values(data):
+    """The chart's own values.yaml text (what `helm show values` prints), read
+    from a stored archive in memory; "" if the chart has none."""
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as archive:
+        for member in archive.getmembers():
+            if member.isfile() and member.name.count("/") == 1 and member.name.endswith("/values.yaml"):
+                if member.size > MAX_CHART_YAML_BYTES:
+                    raise ChartArchiveError("values.yaml is too large to show.")
+                return archive.extractfile(member).read().decode("utf-8", errors="replace")
+    return ""
+
 def zip_to_chart_tgz(data):
     """A .zip of a chart folder (or of its contents) repackaged in memory as
     the .tgz `helm package` would make: one top folder named after the chart.

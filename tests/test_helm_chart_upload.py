@@ -444,3 +444,17 @@ class TestHelmChartsPage:
                 HelmChart.for_manifest(manifest)
         manifests_page = client.get("/deployment-manifests/").get_data(as_text=True)
         assert "Needs a new chart" in manifests_page
+
+
+class TestViewValues:
+    def test_shows_the_charts_values_yaml(self, perm_client, app):
+        chart_id = TestHelmChartsPage._store(app, make_chart("web", "1.0.0", {"web/values.yaml": "image:\n  tag: <latest>\n"}))
+        client = perm_client("deployment_manifest.view")
+        assert f"/helm-charts/{chart_id}/values" in client.get("/helm-charts/").get_data(as_text=True)
+        html = client.get(f"/helm-charts/{chart_id}/values").get_data(as_text=True)
+        assert "image:\n  tag: &lt;latest&gt;" in html
+
+    def test_a_chart_without_values_says_so(self, perm_client, app):
+        chart_id = TestHelmChartsPage._store(app, make_chart())
+        html = perm_client("deployment_manifest.view").get(f"/helm-charts/{chart_id}/values").get_data(as_text=True)
+        assert "has no values.yaml" in html

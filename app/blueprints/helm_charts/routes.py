@@ -8,7 +8,7 @@ from app.blueprints.helm_charts import helm_charts_bp
 from app.blueprints.helm_charts.forms import HelmChartUploadForm
 from app.extensions import db
 from app.models import DeploymentExecution, DeploymentManifest, HelmChartUpload
-from app.services.deployment.helm import ChartArchiveError, add_chart_upload, load_chart_upload
+from app.services.deployment.helm import ChartArchiveError, add_chart_upload, load_chart_upload, read_chart_values
 from app.services.deployment.worker import fail_queued_executions
 from app.utils.decorators import permission_required
 from app.utils.logger import log_activity
@@ -81,6 +81,19 @@ def download(chart_id):
         io.BytesIO(chart.data), mimetype="application/gzip", as_attachment=True,
         download_name=f"{chart.chart_name}-{chart.chart_version}.tgz",
     )
+
+
+@helm_charts_bp.route("/<uuid:chart_id>/values")
+@permission_required("deployment_manifest.view")
+def values(chart_id):
+    """The chart's default values, loaded into its View values dialog when
+    first opened (the page itself never reads the archives)."""
+    chart = HelmChartUpload.query.get_or_404(chart_id)
+    try:
+        text, error = read_chart_values(chart.data), None
+    except ChartArchiveError as exc:
+        text, error = None, str(exc)
+    return render_template("helm_charts/_values.html", text=text, error=error)
 
 
 @helm_charts_bp.route("/<uuid:chart_id>/delete", methods=["POST"])

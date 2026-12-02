@@ -1,0 +1,7 @@
+{% if error %}
+<p class="text-sm text-error">{{ error }}</p>
+{% elif text.strip() %}
+<pre class="max-h-[60vh] overflow-auto rounded-lg bg-base-200 p-3 font-mono text-xs">{{ text }}</pre>
+{% else %}
+<p class="text-sm text-base-content/60">This chart has no values.yaml, so it has no default values.</p>
+{% endif %}

@@ -41,6 +41,16 @@ MASIMPLE CICD{% endblock %} {% block content %}
             </td>
             <td>
               <div class="flex items-center justify-end gap-1">
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-sm"
+                  hx-get="{{ url_for('helm_charts.values', chart_id=chart.id) }}"
+                  hx-target="#chart-values-{{ chart.id }}"
+                  hx-trigger="click once"
+                  onclick="document.getElementById('values-chart-modal-{{ chart.id }}').showModal()"
+                >
+                  View values
+                </button>
                 <a class="btn btn-ghost btn-sm" href="{{ url_for('helm_charts.download', chart_id=chart.id) }}" hx-boost="false" download>
                   Download
                 </a>
@@ -60,6 +70,25 @@ MASIMPLE CICD{% endblock %} {% block content %}
     </div>
   </div>
 </div>
+
+{% for chart in charts %}
+<dialog id="values-chart-modal-{{ chart.id }}" class="modal">
+  <div class="modal-box w-11/12 max-w-4xl">
+    <h3 class="text-lg font-bold">Default values: {{ chart.label }}</h3>
+    <p class="mt-1 text-sm text-base-content/60">
+      The chart's own values.yaml. A manifest's values only need what they change; "Load chart defaults" on the
+      manifest form copies these into its editor.
+    </p>
+    <div id="chart-values-{{ chart.id }}" class="mt-4">
+      <p class="text-sm text-base-content/60"><span class="loading loading-spinner loading-xs"></span> Loading values...</p>
+    </div>
+    <div class="modal-action">
+      <button type="button" class="btn btn-sm" onclick="this.closest('dialog').close()">Close</button>
+    </div>
+  </div>
+  <form method="dialog" class="modal-backdrop"><button>close</button></form>
+</dialog>
+{% endfor %}
 
 {% if can_manage %}
 <dialog id="upload-chart-modal" class="modal">

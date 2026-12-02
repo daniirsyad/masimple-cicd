@@ -27,7 +27,7 @@ Then ask me what to work on next rather than assuming.
 
 ## Current state
 
-- **1289 tests passing** (as of the last full run).
+- **1291 tests passing** (as of the last full run).
 - **This session's work, part 22** — uploaded Helm charts made reusable
   across manifests, plus a page to manage them (asked: "make the uploaded
   chart reusable and add the page to manage the chart"):
@@ -60,6 +60,11 @@ Then ask me what to work on next rather than assuming.
      manifests). Running `seeds/seed_menu.py` on the dev DB again created
      duplicates of the hand-renamed "Servers" and moved "AI Settings"
      (exact-label matching); those two rows were deleted by id right after.
+  6. Helm Charts "View values": `GET /helm-charts/<id>/values` returns the
+     chart's values.yaml (`read_chart_values()` in helm.py, from the stored
+     archive, no `helm` call) as a fragment, fetched by `hx-get` +
+     `hx-trigger="click once"` into the row's dialog. The dev DB's only
+     chart has no values.yaml, so it shows "has no default values".
 - **This session's work, part 21** — the loading bar sometimes stayed on
   (asked: "the loading bar is sometime always showing"). Reproduced on
   production in headless Chromium:
