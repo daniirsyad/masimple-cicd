@@ -221,6 +221,7 @@ def create_app(config_name=None):
     from app.blueprints.system_config import system_config_bp
     from app.blueprints.deployment_servers import deployment_servers_bp
     from app.blueprints.deployment_manifests import deployment_manifests_bp
+    from app.blueprints.helm_charts import helm_charts_bp
     from app.blueprints.deployment_runs import deployment_runs_bp
     from app.blueprints.deployment_pods import deployment_pods_bp
     from app.blueprints.workflows import workflows_bp
@@ -252,6 +253,7 @@ def create_app(config_name=None):
     app.register_blueprint(system_config_bp, url_prefix="/config")
     app.register_blueprint(deployment_servers_bp, url_prefix="/deployment-servers")
     app.register_blueprint(deployment_manifests_bp, url_prefix="/deployment-manifests")
+    app.register_blueprint(helm_charts_bp, url_prefix="/helm-charts")
     app.register_blueprint(deployment_runs_bp, url_prefix="/deployment-runs")
     app.register_blueprint(deployment_pods_bp, url_prefix="/deployment-pods")
     app.register_blueprint(workflows_bp, url_prefix="/workflows")

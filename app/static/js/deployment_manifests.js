@@ -69,7 +69,7 @@ onPageReady(() => {
         if (source === "upload") {
           const file = form.querySelector(".helm-chart-file-input")?.files[0];
           if (file) body.append("chart_file", file);
-          body.append("upload_version", form.querySelector(".helm-chart-upload-version")?.value || "");
+          body.append("upload_id", form.querySelector(".helm-chart-upload-id")?.value || "");
         } else {
           body.append("repo", field("helm_chart_repo"));
           body.append("name", field("helm_chart_name"));

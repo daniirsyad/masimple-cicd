@@ -106,7 +106,7 @@ different roles) — not a SaaS product with per-customer isolation.
 | Credential encryption | `cryptography` Fernet, key from `SECRET_ENCRYPTION_KEY` env var (Image Builder) / `CREDENTIAL_ENCRYPTION_KEY` env var (Deployment module) |
 | AWS SDK | `boto3` — ECR `RegistryProvider` only (SigV4-signed calls, doesn't fit the generic Docker Registry v2 bearer-token flow the other registry providers share) |
 | YAML generation | `PyYAML` — YAML Generator page only; everywhere else in this app deliberately avoids it in favor of dict→`json.dumps()` (JSON is valid YAML) since that output only ever feeds `kubectl apply -f -`, never a human — see `app/services/yaml_generator/render.py` |
-| Tests | pytest against a **real** Postgres test DB (not sqlite/mocked), 1283 tests |
+| Tests | pytest against a **real** Postgres test DB (not sqlite/mocked), 1289 tests |
 | Telegram integration | `requests` against the Bot API (`app/services/telegram/`) — both directions now: outbound `sendMessage` (security notifications, forgot-password links, workflow/build/deploy start-finish pushes) **and** inbound, via a long-polling `getUpdates` background thread (no webhook/public HTTPS needed) handling `/run`, `/status`, `/review`, `/build`, `/deploy`, `/update`, `/stop`, `/restart` bot commands and their inline-keyboard callbacks |
 | Discord integration | `requests` (REST) + `websocket-client` (Gateway) against the Discord API (`app/services/discord/`) — same notifications/commands as Telegram above (`/help` instead of `/start`), reached via a persistent Gateway WebSocket + native slash commands/Button/Select Menu components instead of long-polling + inline keyboards; group-resolution/action-table logic shared with Telegram via `app/services/bot_shared.py` |
 
@@ -336,11 +336,15 @@ backs the forgot-password flow: single-use, 15-minute expiry.
   version is part of the resolved version string ("helm chart" key), so a
   chart bump shows as an available update. The form's "Load chart defaults"
   runs `helm show values`. `helm_chart_source` is `"repo"` or `"upload"`:
-  an uploaded `.tgz`, or a `.zip` repackaged into one on upload (`HelmChartUpload`: manifest_id, chart name/version
-  read from its Chart.yaml, filename, sha256, size, bytes in Postgres, max
-  10 MB, unique per manifest+version). Every version is kept; the manifest
-  deploys the one matching its `helm_chart_version`, so rolling back is
-  picking an older version and pressing Update. Dependencies must be
+  an uploaded `.tgz`, or a `.zip` repackaged into one on upload. Uploaded
+  charts are one shared library (`HelmChartUpload`: chart name/version read
+  from its Chart.yaml, filename, sha256 (unique: the same file is stored
+  once), size, bytes in Postgres, max 10 MB; a name+version can't come back
+  with different contents). The manifest points at the one it deploys
+  (`helm_chart_upload_id`), picked from every uploaded chart or uploaded
+  right in its form; rolling back is picking an older version and pressing
+  Update. Deleting a chart empties that link ("Needs a new chart"); deleting
+  a manifest leaves its chart for the others. Dependencies must be
   packaged inside the archive.
 - `DeploymentManifest` — a YAML template with `{{SYS:VERSION[:key]}}`
   (full image ref) / `{{SYS:TAG[:key]}}` (tag only) placeholders, one or more `target_servers`
@@ -617,6 +621,13 @@ backs the forgot-password flow: single-use, 15-minute expiry.
   slot already accepts for a slow build). Workflow deploy steps inherit this
   automatically with no orchestrator changes, since a step already just
   watches its `DeploymentRun`'s terminal status.
+- **`/helm-charts`** (`deployment_manifest.view` to list and download,
+  `.manage` to upload and delete; under Deployment in the sidebar) — the
+  shared uploaded Helm charts: one row per chart version (file, size, when
+  uploaded), how many manifests use it, Download (the stored `.tgz`),
+  Upload (same checks as the manifest form; the same file again adds
+  nothing), Delete (fails those manifests' queued deploys and leaves them
+  "Needs a new chart").
 - **`/yaml-generator`** (`yaml_generator.view`, nested under the Deployment
   sidebar group) — a standalone Kubernetes YAML builder: pick a resource
   kind (Deployment/Service/ConfigMap/Secret/Ingress/NetworkPolicy), fill in form fields
@@ -758,7 +769,8 @@ unlinks what used it instead of deleting it: a Builder whose Version,
 Repository, Registry or managed Dockerfile is gone shows "Needs a new X" and
 refuses to build (web, bots, workflows, worker) until edited; manifests lose
 a deleted server target; workflow steps drop a deleted Builder/manifest;
-manifest placeholders bound to a deleted Builder stop resolving; a deleted
+manifest placeholders bound to a deleted Builder stop resolving; manifests
+using a deleted Helm chart show "Needs a new chart" and fail to deploy; a deleted
 role's users have no role; a deleted permission is removed from roles and
 menus needing it are hidden; a deleted menu takes its sub-items. (3) History
 keeps the name: build, deploy and workflow run pages show "name (deleted)".

@@ -1,0 +1,115 @@
+{% extends "base.html" %} {% from "partials/_macros.html" import delete_impact, entry_actions %} {% block title %}Helm Charts -
+MASIMPLE CICD{% endblock %} {% block content %}
+{% set can_manage = current_user.has_permission("deployment_manifest.manage") %}
+<div class="flex flex-wrap items-center justify-between gap-2">
+  <h1 class="text-2xl font-bold">Helm Charts</h1>
+  {% if can_manage %}
+  <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('upload-chart-modal').showModal()">
+    Upload Chart
+  </button>
+  {% endif %}
+</div>
+<p class="mt-2 text-sm text-base-content/60">
+  Uploaded charts, shared by every Helm manifest. On a manifest, pick "Upload a chart" as the chart source, then choose
+  one of these. Every version is kept, so a manifest can roll back to an older one.
+</p>
+
+<div class="card mt-4 bg-base-100 shadow-sm">
+  <div class="card-body p-4">
+    <div class="mt-2">
+      <table class="table entry-table">
+        <thead>
+          <tr>
+            <th>Chart</th>
+            <th class="w-1">Used by</th>
+            <th class="w-1"><span class="sr-only">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for chart in charts %}
+          {% set names = used_by[chart.id] %}
+          <tr class="entry-row">
+            <td class="min-w-0">
+              <div class="font-mono text-[0.9375rem] font-semibold">{{ chart.label }}</div>
+              <div class="mt-0.5 text-xs text-base-content/60">
+                {{ chart.filename }}, {{ chart.size_bytes|filesizeformat }}, uploaded
+                <span title="{{ chart.uploaded_at|localtime }}">{{ chart.uploaded_at|timeago }}</span>
+              </div>
+            </td>
+            <td class="whitespace-nowrap text-sm {{ '' if names else 'text-base-content/60' }}" title="{{ names|join(', ') }}">
+              {{ names|length ~ ' manifest' ~ ('' if names|length == 1 else 's') if names else 'No manifests' }}
+            </td>
+            <td>
+              <div class="flex items-center justify-end gap-1">
+                <a class="btn btn-ghost btn-sm" href="{{ url_for('helm_charts.download', chart_id=chart.id) }}" hx-boost="false" download>
+                  Download
+                </a>
+                {% if can_manage %}
+                {{ entry_actions(chart.label, delete_modal="delete-chart-modal-" ~ chart.id) }}
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="3" class="text-sm text-base-content/60">No charts uploaded yet.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+{% if can_manage %}
+<dialog id="upload-chart-modal" class="modal">
+  <div class="modal-box w-11/12 max-w-lg">
+    <h3 class="text-lg font-bold">Upload Chart</h3>
+    <form
+      method="post"
+      action="{{ url_for('helm_charts.upload') }}"
+      enctype="multipart/form-data"
+      novalidate
+      class="mt-4 flex flex-col gap-3"
+    >
+      {{ form.hidden_tag() }}
+      <div>
+        {{ form.chart_file.label(class="label text-sm") }}
+        {{ form.chart_file(class="file-input file-input-bordered file-input-sm w-full", accept=".tgz,.tar.gz,.zip,application/gzip,application/zip") }}
+        {% for error in form.chart_file.errors %}
+        <p class="text-error text-sm">{{ error }}</p>
+        {% endfor %}
+        <p class="mt-1 text-xs text-base-content/60">
+          Make a .tgz with <code>helm package &lt;chart-folder&gt;</code>, or zip the chart's folder (the one with
+          Chart.yaml). Name and version come from Chart.yaml; a version can't be uploaded again with different
+          contents. If the chart has dependencies, run <code>helm dependency update</code> first. Up to 10 MB.
+        </p>
+      </div>
+      <div class="modal-action">
+        <button type="button" class="btn btn-sm" onclick="this.closest('dialog').close()">Cancel</button>
+        {{ form.submit(class="btn btn-primary btn-sm") }}
+      </div>
+    </form>
+  </div>
+  <form method="dialog" class="modal-backdrop"><button>close</button></form>
+</dialog>
+
+{% for chart in charts %}
+<dialog id="delete-chart-modal-{{ chart.id }}" class="modal">
+  <div class="modal-box w-11/12 max-w-sm">
+    <h3 class="text-lg font-bold">Delete Chart</h3>
+    <p class="py-4 text-sm">Are you sure you want to delete {{ chart.label }} ({{ chart.filename }})?</p>
+    {{ delete_impact(delete_impacts.get(chart.id)) }}
+    <div class="modal-action">
+      <button type="button" class="btn btn-sm" onclick="this.closest('dialog').close()">Cancel</button>
+      <form method="post" action="{{ url_for('helm_charts.delete', chart_id=chart.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <button type="submit" class="btn btn-sm btn-error">Delete</button>
+      </form>
+    </div>
+  </div>
+  <form method="dialog" class="modal-backdrop"><button>close</button></form>
+</dialog>
+{% endfor %}
+{% endif %}
+{% endblock %}

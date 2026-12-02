@@ -77,7 +77,8 @@ class HelmChart:
             upload = manifest.selected_chart_upload
             if upload is None:
                 raise HelmError(
-                    f"Manifest '{manifest.name}' has no uploaded chart for version {manifest.helm_chart_version}."
+                    f"Manifest '{manifest.name}' needs a new chart: its uploaded chart "
+                    f"{manifest.helm_chart_name} {manifest.helm_chart_version} was deleted. Edit it to pick one."
                 )
             return cls(repo="", name=upload.chart_name, version=upload.chart_version, archive=upload.data)
         credentials = decode_credentials(manifest.encrypted_helm_repo_credentials)
@@ -340,3 +341,39 @@ def load_chart_upload(data):
     if data[:4] in _ZIP_MAGIC:
         data = zip_to_chart_tgz(data)
     return data, read_chart_archive(data)
+
+
+
+def stored_chart_upload(info):
+    """The HelmChartUpload already holding the chart load_chart_upload()
+    read (same checksum), or None. A name + version always means one exact
+    chart, so the same version stored with different contents raises
+    ChartArchiveError."""
+    from app.models import HelmChartUpload
+
+    same_version = HelmChartUpload.query.filter_by(chart_name=info["name"], chart_version=info["version"]).all()
+    for upload in same_version:
+        if upload.sha256 == info["sha256"]:
+            return upload
+    if same_version:
+        raise ChartArchiveError(
+            f"{info['name']} {info['version']} is already uploaded with different contents. Raise the version in "
+            "Chart.yaml and package it again."
+        )
+    return None
+
+
+def add_chart_upload(data, info, filename):
+    """The stored chart for this file: the one already stored, or a new row
+    added to the session. Raises ChartArchiveError (stored_chart_upload)."""
+    from app.extensions import db
+    from app.models import HelmChartUpload
+
+    upload = stored_chart_upload(info)
+    if upload is None:
+        upload = HelmChartUpload(
+            chart_name=info["name"], chart_version=info["version"], filename=filename,
+            sha256=info["sha256"], size_bytes=len(data), data=data,
+        )
+        db.session.add(upload)
+    return upload

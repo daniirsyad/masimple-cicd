@@ -13,6 +13,7 @@ from app.models import (
     DeploymentManifestVersionBinding,
     DeploymentServer,
     GitSource,
+    HelmChartUpload,
     ImageBuild,
     ImageBuildCommit,
     Menu,
@@ -76,6 +77,7 @@ LIST_PAGES = [
     "/images/",
     "/builders/",
     "/deployment-manifests/",
+    "/helm-charts/",
     "/documentation/",
     "/permissions/",
     "/menus/",
@@ -143,6 +145,14 @@ def _add_rows(app, entities, count):
             db.session.add(
                 DeploymentManifestVersionBinding(manifest_id=manifest.id, placeholder_key="default", builder_id=builder.id)
             )
+
+            chart = HelmChartUpload(chart_name="web", chart_version=f"1.0.{n}", filename="web.tgz",
+                                    sha256=f"{n:064d}", size_bytes=3, data=b"tgz")
+            db.session.add(DeploymentManifest(
+                name=f"h{n}", yaml_content="", source_type="helm", helm_chart_source="upload", helm_chart_name="web",
+                helm_chart_version=f"1.0.{n}", helm_release_name=f"h{n}", helm_namespace="apps", helm_chart_upload=chart,
+                target_servers=[DeploymentServer.query.get(entities["server_id"])],
+            ))
 
             db.session.add(Permission(code=f"extra.p{n}", description="extra"))
             parent = Menu(label=f"Group {n}", order=n)

@@ -27,7 +27,39 @@ Then ask me what to work on next rather than assuming.
 
 ## Current state
 
-- **1283 tests passing** (as of the last full run).
+- **1289 tests passing** (as of the last full run).
+- **This session's work, part 22** — uploaded Helm charts made reusable
+  across manifests, plus a page to manage them (asked: "make the uploaded
+  chart reusable and add the page to manage the chart"):
+  1. `HelmChartUpload` is now a shared library: no `manifest_id`, unique
+     `sha256` (same file stored once), `data` deferred. Manifests point at
+     the chart they deploy with `helm_chart_upload_id` (FK, nullable);
+     `helm_chart_name`/`helm_chart_version` still mirror it, so detect,
+     resolved version strings and update checks are unchanged.
+  2. Migration `29067489de1e` backfills each upload-source manifest's link
+     from its old manifest+version row, merges identical files (same
+     sha256) into one row and repoints manifests at it, then drops
+     `manifest_id`. Same name+version with *different* contents (possible
+     from before) are both kept; each manifest keeps its own. Downgrade
+     copies each used chart back per manifest and drops unused ones.
+     Applied to the dev DB (tested up/down, and merging a duplicate).
+  3. Manifest form: "Chart to deploy" lists every uploaded chart (field
+     `helm_chart_upload_id`, JS hook `.helm-chart-upload-id`, default-values
+     API takes `upload_id`); a file chosen in the form is added to the
+     library and wins. `stored_chart_upload()`/`add_chart_upload()` in
+     helm.py are the one way charts are stored (also used by the page).
+  4. New `helm_charts` blueprint at `/helm-charts` (menu "Helm Charts"
+     under Deployment, order 4, `deployment_manifest.view`; upload/delete
+     need `.manage`, no new permission): list with usage count, Upload,
+     Download, Delete. Delete fails the users' queued deploys, empties
+     their link; `manifest.needs_chart` puts "Needs a new chart" (warning
+     rail) on the Manifests row, and `HelmChart.for_manifest` refuses to
+     deploy it with that reason. Deleting a manifest no longer deletes
+     charts.
+  5. Added to `LIST_PAGES` (query count flat with 1 vs 4 charts + Helm
+     manifests). Running `seeds/seed_menu.py` on the dev DB again created
+     duplicates of the hand-renamed "Servers" and moved "AI Settings"
+     (exact-label matching); those two rows were deleted by id right after.
 - **This session's work, part 21** — the loading bar sometimes stayed on
   (asked: "the loading bar is sometime always showing"). Reproduced on
   production in headless Chromium:

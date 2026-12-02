@@ -27,8 +27,10 @@ from app.services.deployment.helm import (
     HelmError,
     decode_credentials,
     encode_credentials,
+    add_chart_upload,
     load_chart_upload,
     show_values,
+    stored_chart_upload,
 )
 from app.services.deployment.detect import detect as detect_on_server
 from app.services.deployment.detect import mark_detected
@@ -162,64 +164,58 @@ def _apply_helm_fields(manifest, form):
 
 
 def _apply_chart_upload(manifest, form):
-    """Upload source only, after the manifest has an id: stores a newly
-    uploaded archive (checked by _helm_form_errors) as a new version, and
-    points the manifest at the version being deployed."""
+    """Upload source only: stores a newly uploaded archive (checked by
+    _helm_form_errors) in the shared charts, or takes the picked one, and
+    points the manifest at it."""
     if not manifest.is_helm or manifest.helm_chart_source != "upload":
+        manifest.helm_chart_upload = None
         return
     new_upload = getattr(form, "new_chart_upload", None)
     if new_upload:
         info, filename, data = new_upload
-        if manifest.helm_chart_uploads.filter_by(chart_version=info["version"]).first() is None:
-            db.session.add(HelmChartUpload(
-                manifest_id=manifest.id, chart_name=info["name"], chart_version=info["version"],
-                filename=filename, sha256=info["sha256"], size_bytes=len(data), data=data,
-            ))
-        manifest.helm_chart_name, manifest.helm_chart_version = info["name"], info["version"]
-        return
-    upload = manifest.helm_chart_uploads.filter_by(chart_version=form.helm_chart_upload_version.data).first()
+        upload = add_chart_upload(data, info, filename)
+    else:
+        upload = HelmChartUpload.query.get(_parse_uuid(form.helm_chart_upload_id.data))
+    manifest.helm_chart_upload = upload
     manifest.helm_chart_name, manifest.helm_chart_version = upload.chart_name, upload.chart_version
 
 
-def _chart_upload_choices(manifest, uploads=None):
-    """`uploads`: the manifest's uploads, newest first, if already loaded."""
-    if manifest is None:
-        return []
+def _chart_upload_choices(uploads=None):
+    """Every uploaded chart, by name then newest first. `uploads`: already
+    loaded, if so."""
     if uploads is None:
-        uploads = manifest.helm_chart_uploads
-    return [
-        (upload.chart_version, f"{upload.chart_name} {upload.chart_version} ({upload.filename}, uploaded "
-                               f"{upload.uploaded_at:%Y-%m-%d %H:%M} UTC)")
+        uploads = _all_chart_uploads()
+    return [("", "Choose an uploaded chart")] + [
+        (str(upload.id), f"{upload.label} ({upload.filename}, uploaded {upload.uploaded_at:%Y-%m-%d %H:%M} UTC)")
         for upload in uploads
     ]
 
 
-def _check_chart_upload(form, manifest):
+def _all_chart_uploads():
+    return HelmChartUpload.query.order_by(HelmChartUpload.chart_name, HelmChartUpload.uploaded_at.desc()).all()
+
+
+def _check_chart_upload(form):
     """Upload source: a new file must be a packaged chart, and a version
     already uploaded can't come back with different contents (a version
-    always means one exact chart). Without a new file, an already-uploaded
-    version must be picked. Returns True if there were errors."""
+    always means one exact chart). Without a new file, an uploaded chart
+    must be picked. Returns True if there were errors."""
     file = form.helm_chart_file.data
     if file and getattr(file, "filename", ""):
         try:
             data, info = load_chart_upload(file.read())
+            stored_chart_upload(info)
         except ChartArchiveError as exc:
             form.helm_chart_file.errors = [*form.helm_chart_file.errors, str(exc)]
-            return True
-        existing = manifest.helm_chart_uploads.filter_by(chart_version=info["version"]).first() if manifest else None
-        if existing is not None and existing.sha256 != info["sha256"]:
-            form.helm_chart_file.errors = [
-                *form.helm_chart_file.errors,
-                f"Version {info['version']} is already uploaded with different contents. Raise the version in "
-                "Chart.yaml and package it again.",
-            ]
             return True
         form.new_chart_upload = (info, file.filename, data)
         return False
 
-    chosen = form.helm_chart_upload_version.data
-    if manifest is None or not chosen or manifest.helm_chart_uploads.filter_by(chart_version=chosen).first() is None:
-        form.helm_chart_file.errors = [*form.helm_chart_file.errors, "Choose a chart file (.tgz or .zip) to upload."]
+    chosen = _parse_uuid(form.helm_chart_upload_id.data)
+    if chosen is None or HelmChartUpload.query.get(chosen) is None:
+        form.helm_chart_upload_id.errors = [
+            *form.helm_chart_upload_id.errors, "Choose an uploaded chart, or upload a chart file (.tgz or .zip).",
+        ]
         return True
     return False
 
@@ -229,7 +225,7 @@ def _helm_form_errors(form, manifest=None):
     errors to the form and returns True if there were any."""
     has_errors = False
     if form.source_type.data == "helm" and form.helm_chart_source.data == "upload":
-        has_errors = _check_chart_upload(form, manifest) or has_errors
+        has_errors = _check_chart_upload(form) or has_errors
     if form.source_type.data == "helm":
         selected_ids = {uuid.UUID(sid) for sid in form.server_ids.data}
         not_kube = DeploymentServer.query.filter(
@@ -458,14 +454,8 @@ def _render_index(create_form=None, open_modal=None, invalid_edit=None):
         .order_by(DeploymentManifest.name)
         .all()
     )
-    uploads = {manifest.id: [] for manifest in manifests}
-    for upload in (
-        HelmChartUpload.query.filter(HelmChartUpload.manifest_id.in_(list(uploads)))
-        .order_by(HelmChartUpload.uploaded_at.desc())
-        if manifests
-        else []
-    ):
-        uploads[upload.manifest_id].append(upload)
+    chart_choices = _chart_upload_choices()
+    create_form.helm_chart_upload_id.choices = chart_choices
 
     invalid_id, invalid_form = invalid_edit or (None, None)
     edit_forms = {}
@@ -473,7 +463,7 @@ def _render_index(create_form=None, open_modal=None, invalid_edit=None):
         if manifest.id == invalid_id:
             invalid_form.server_ids.choices = _server_choices(manifest.target_servers, active_servers)
             invalid_form.allowed_user_ids.choices = user_choices
-            invalid_form.helm_chart_upload_version.choices = _chart_upload_choices(manifest, uploads[manifest.id])
+            invalid_form.helm_chart_upload_id.choices = chart_choices
             edit_forms[manifest.id] = invalid_form
         else:
             form = DeploymentManifestForm(obj=manifest, prefix=_edit_prefix(manifest.id))
@@ -482,8 +472,8 @@ def _render_index(create_form=None, open_modal=None, invalid_edit=None):
             form.allowed_user_ids.choices = user_choices
             form.allowed_user_ids.data = [str(user.id) for user in manifest.allowed_users]
             form.helm_repo_username.data = decode_credentials(manifest.encrypted_helm_repo_credentials).get("username", "")
-            form.helm_chart_upload_version.choices = _chart_upload_choices(manifest, uploads[manifest.id])
-            form.helm_chart_upload_version.data = manifest.helm_chart_version
+            form.helm_chart_upload_id.choices = chart_choices
+            form.helm_chart_upload_id.data = str(manifest.helm_chart_upload_id or "")
             edit_forms[manifest.id] = form
 
     latest = current_deployments_for([manifest.id for manifest in manifests])
@@ -599,7 +589,7 @@ def helm_default_values():
     back to its stored one, same as saving."""
     manifest_id = _parse_uuid(request.form.get("manifest_id"))
     if request.form.get("source") == "upload":
-        return _uploaded_chart_default_values(manifest_id)
+        return _uploaded_chart_default_values()
 
     chart = HelmChart(
         repo=(request.form.get("repo") or "").strip(),
@@ -620,9 +610,9 @@ def helm_default_values():
         return jsonify({"ok": False, "error": str(exc)}), 502
 
 
-def _uploaded_chart_default_values(manifest_id):
+def _uploaded_chart_default_values():
     """Default values from a chart file picked in the form (not saved yet),
-    or from one of the manifest's already-uploaded versions."""
+    or from one of the uploaded charts."""
     file = request.files.get("chart_file")
     if file and file.filename:
         try:
@@ -631,11 +621,8 @@ def _uploaded_chart_default_values(manifest_id):
             return jsonify({"ok": False, "error": str(exc)}), 400
         chart = HelmChart(repo="", name=info["name"], version=info["version"], archive=data)
     else:
-        manifest = DeploymentManifest.query.get(manifest_id) if manifest_id else None
-        upload = (
-            manifest.helm_chart_uploads.filter_by(chart_version=request.form.get("upload_version")).first()
-            if manifest is not None else None
-        )
+        upload_id = _parse_uuid(request.form.get("upload_id"))
+        upload = HelmChartUpload.query.get(upload_id) if upload_id else None
         if upload is None:
             return jsonify({"ok": False, "error": "Choose a chart file (.tgz or .zip) first."}), 400
         chart = HelmChart(repo="", name=upload.chart_name, version=upload.chart_version, archive=upload.data)
@@ -764,10 +751,10 @@ def delete_manifest(manifest_id):
     fail_queued_executions(
         DeploymentExecution.manifest_id == manifest.id, f"Manifest '{name}' was deleted before this deployment ran."
     )
-    # Version bindings and chart uploads mean nothing without the manifest;
-    # workflow steps just drop it; deploy history keeps its name.
+    # Version bindings mean nothing without the manifest; uploaded charts are
+    # shared, so they stay; workflow steps just drop it; deploy history keeps
+    # its name.
     DeploymentManifestVersionBinding.query.filter_by(manifest_id=manifest.id).delete()
-    HelmChartUpload.query.filter_by(manifest_id=manifest.id).delete()
     db.session.execute(
         workflow_step_manifests.delete().where(workflow_step_manifests.c.manifest_id == manifest.id)
     )

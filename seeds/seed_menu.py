@@ -107,6 +107,7 @@ _LABEL_ICONS = {
     "Deployment": _ROCKET_ICON,
     "Deployment Servers": _SERVER_ICON,
     "Deployment Manifests": _FILE_CODE_ICON,
+    "Helm Charts": _PACKAGE_ICON,
     "YAML Generator": _CODE_ICON,
     "Deployment Runs": _PLAY_ICON,
     "Workflows": _WORKFLOW_ICON,
@@ -345,6 +346,18 @@ def run():
             permission_code="deployment_manifest.view",
             order=1,
             icon=_FILE_CODE_ICON,
+            show_in_navbar=False,
+            show_in_sidebar=True,
+        )
+        # Added after YAML Generator/Runs were seeded at 2/3; order 4 avoids a
+        # same-parent tie on existing installs (Menus can move it).
+        get_or_create(
+            "Helm Charts",
+            parent_id=deployment.id,
+            url="/helm-charts",
+            permission_code="deployment_manifest.view",
+            order=4,
+            icon=_PACKAGE_ICON,
             show_in_navbar=False,
             show_in_sidebar=True,
         )

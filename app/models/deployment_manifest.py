@@ -70,13 +70,17 @@ class DeploymentManifest(db.Model):
     # Chart repository: an https:// chart repo or an oci:// registry path
     # (the chart name is appended for OCI). Version is required, so a deploy
     # never silently picks up a new chart release.
-    # "repo" (helm_chart_repo below) or "upload" (a HelmChartUpload of this
-    # manifest; helm_chart_name/helm_chart_version then mirror the upload
+    # "repo" (helm_chart_repo below) or "upload" (the shared HelmChartUpload
+    # in helm_chart_upload_id; helm_chart_name/helm_chart_version then mirror the upload
     # being deployed, so the version string and list badge work the same).
     helm_chart_source = db.Column(db.String, default="repo", server_default="repo", nullable=False)
     helm_chart_repo = db.Column(db.String, nullable=True)
     helm_chart_name = db.Column(db.String, nullable=True)
     helm_chart_version = db.Column(db.String, nullable=True)
+    # Upload source: the chart it deploys. Emptied when that chart is
+    # deleted; the manifest then needs a new one (needs_chart) to deploy.
+    helm_chart_upload_id = db.Column(UUID(as_uuid=True), db.ForeignKey("helm_chart_uploads.id"), nullable=True, index=True)
+    helm_chart_upload = db.relationship("HelmChartUpload", backref=db.backref("manifests", lazy="dynamic"))
     helm_release_name = db.Column(db.String, nullable=True)
     helm_namespace = db.Column(db.String, nullable=True)
     # Optional {"username", "password"} JSON for a private repo/registry,
@@ -113,9 +117,14 @@ class DeploymentManifest(db.Model):
     @property
     def selected_chart_upload(self):
         """The uploaded chart this manifest deploys (upload source only)."""
-        if not self.is_helm or self.helm_chart_source != "upload" or not self.helm_chart_version:
+        if not self.is_helm or self.helm_chart_source != "upload":
             return None
-        return self.helm_chart_uploads.filter_by(chart_version=self.helm_chart_version).first()
+        return self.helm_chart_upload
+
+    @property
+    def needs_chart(self):
+        """An upload-source manifest whose chart was deleted."""
+        return self.is_helm and self.helm_chart_source == "upload" and self.helm_chart_upload_id is None
 
     def is_accessible_to(self, user):
         if user.has_permission("deployment_manifest.manage"):

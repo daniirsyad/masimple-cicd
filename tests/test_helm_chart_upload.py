@@ -1,5 +1,6 @@
-"""Uploaded Helm charts: checking the archive, storing every version,
-picking one to deploy, and deploying it from the stored bytes."""
+"""Uploaded Helm charts: checking the archive, storing every version once
+for all manifests, picking one to deploy, deploying it from the stored
+bytes, and the Helm Charts page."""
 import io
 import tarfile
 
@@ -113,7 +114,7 @@ class TestUploadThroughTheForm:
 
     def test_create_without_a_file_is_rejected(self, perm_client, app, server_id):
         response = _create(perm_client(*MANAGE), server_id, None)
-        assert "Choose a chart file (.tgz or .zip) to upload." in response.get_data(as_text=True)
+        assert "Choose an uploaded chart, or upload a chart file (.tgz or .zip)." in response.get_data(as_text=True)
         with app.app_context():
             assert DeploymentManifest.query.count() == 0
 
@@ -130,15 +131,17 @@ class TestUploadThroughTheForm:
         _edit(client, manifest_id, server_id, make_chart("web", "1.1.0"))
         with app.app_context():
             manifest = DeploymentManifest.query.get(manifest_id)
-            assert manifest.helm_chart_version == "1.1.0" and manifest.helm_chart_uploads.count() == 2
+            assert manifest.helm_chart_version == "1.1.0" and HelmChartUpload.query.count() == 2
+            old_id = HelmChartUpload.query.filter_by(chart_version="1.0.0").one().id
 
         html = client.get("/deployment-manifests/").get_data(as_text=True)
         assert "web 1.0.0 (" in html and "web 1.1.0 (" in html
 
         # Roll back: no new file, pick the older version.
-        _edit(client, manifest_id, server_id, helm_chart_upload_version="1.0.0")
+        _edit(client, manifest_id, server_id, helm_chart_upload_id=str(old_id))
         with app.app_context():
-            assert DeploymentManifest.query.get(manifest_id).helm_chart_version == "1.0.0"
+            manifest = DeploymentManifest.query.get(manifest_id)
+            assert manifest.helm_chart_version == "1.0.0" and manifest.helm_chart_upload_id == old_id
 
     def test_same_version_with_different_contents_is_rejected(self, perm_client, app, server_id):
         client = perm_client(*MANAGE)
@@ -147,20 +150,46 @@ class TestUploadThroughTheForm:
             manifest_id = DeploymentManifest.query.filter_by(name="web").one().id
         changed = make_chart("web", "1.0.0", {"web/values.yaml": "changed: true\n"})
         response = _edit(client, manifest_id, server_id, changed)
-        assert "Version 1.0.0 is already uploaded with different contents." in response.get_data(as_text=True)
+        assert "web 1.0.0 is already uploaded with different contents." in response.get_data(as_text=True)
         # Re-uploading the identical file is fine and adds nothing.
         _edit(client, manifest_id, server_id, make_chart("web", "1.0.0"))
         with app.app_context():
             assert HelmChartUpload.query.count() == 1
 
-    def test_deleting_the_manifest_deletes_its_uploads(self, perm_client, app, server_id):
+    def test_a_second_manifest_reuses_the_uploaded_chart(self, perm_client, app, server_id):
+        client = perm_client(*MANAGE)
+        chart = make_chart("web", "1.0.0")
+        _create(client, server_id, chart)
+        with app.app_context():
+            upload_id = HelmChartUpload.query.one().id
+        # Picked from the list, no file.
+        client.post(
+            "/deployment-manifests/create",
+            data=_form("create-manifest-", server_id, name="web-2", helm_release_name="web-2",
+                       helm_chart_upload_id=str(upload_id)),
+            content_type="multipart/form-data", follow_redirects=True,
+        )
+        # The same file uploaded on a third manifest is stored once too.
+        client.post(
+            "/deployment-manifests/create",
+            data=_form("create-manifest-", server_id, chart, name="web-3", helm_release_name="web-3"),
+            content_type="multipart/form-data", follow_redirects=True,
+        )
+        with app.app_context():
+            manifests = DeploymentManifest.query.order_by(DeploymentManifest.name).all()
+            assert [m.name for m in manifests] == ["web", "web-2", "web-3"]
+            assert {m.helm_chart_upload_id for m in manifests} == {upload_id}
+            assert HelmChartUpload.query.count() == 1
+            assert manifests[1].selected_chart_upload.data == chart
+
+    def test_deleting_a_manifest_keeps_the_shared_chart(self, perm_client, app, server_id):
         client = perm_client(*MANAGE)
         _create(client, server_id, make_chart())
         with app.app_context():
             manifest_id = DeploymentManifest.query.filter_by(name="web").one().id
         client.post(f"/deployment-manifests/{manifest_id}/delete", follow_redirects=True)
         with app.app_context():
-            assert DeploymentManifest.query.count() == 0 and HelmChartUpload.query.count() == 0
+            assert DeploymentManifest.query.count() == 0 and HelmChartUpload.query.count() == 1
 
 
 class TestDefaultValuesFromAnUpload:
@@ -176,15 +205,15 @@ class TestDefaultValuesFromAnUpload:
         assert response.json["ok"] is True
         assert seen["chart"].archive == chart and seen["chart"].label() == "web@3.0.0"
 
-    def test_from_a_stored_version(self, perm_client, app, server_id, monkeypatch):
+    def test_from_a_stored_chart(self, perm_client, app, server_id, monkeypatch):
         client = perm_client(*MANAGE)
         _create(client, server_id, make_chart("web", "1.0.0"))
         with app.app_context():
-            manifest_id = DeploymentManifest.query.filter_by(name="web").one().id
+            upload_id = HelmChartUpload.query.one().id
         monkeypatch.setattr(manifest_routes, "show_values", lambda chart: f"from {chart.label()}")
         response = client.post(
             "/deployment-manifests/api/helm-default-values",
-            data={"source": "upload", "manifest_id": str(manifest_id), "upload_version": "1.0.0"},
+            data={"source": "upload", "upload_id": str(upload_id)},
         )
         assert response.json == {"ok": True, "values": "from web@1.0.0"}
 
@@ -203,12 +232,11 @@ def test_deploy_passes_the_uploaded_archive_to_helm(app, server_id, monkeypatch)
         manifest = DeploymentManifest(
             name="web", yaml_content="", source_type="helm", helm_chart_source="upload",
             helm_chart_name="web", helm_chart_version="1.0.0", helm_release_name="web", helm_namespace="apps",
+            helm_chart_upload=HelmChartUpload(chart_name="web", chart_version="1.0.0", filename="web.tgz",
+                                              sha256="x" * 64, size_bytes=3, data=b"tgz"),
         )
         manifest.target_servers = [DeploymentServer.query.get(server_id)]
         db.session.add(manifest)
-        db.session.flush()
-        db.session.add(HelmChartUpload(manifest_id=manifest.id, chart_name="web", chart_version="1.0.0",
-                                       filename="web.tgz", sha256="x" * 64, size_bytes=3, data=b"tgz"))
         db.session.commit()
         run, _count = enqueue_deployment_run(manifests=[manifest], triggered_by=None)
         execution_id = DeploymentExecution.query.filter_by(run_id=run.id).one().id
@@ -347,3 +375,72 @@ class TestZipUpload:
         assert "different contents" not in response.get_data(as_text=True)
         with app.app_context():
             assert HelmChartUpload.query.count() == 1
+
+
+class TestHelmChartsPage:
+    def _upload(self, client, chart_bytes, filename="web-1.0.0.tgz"):
+        return client.post(
+            "/helm-charts/upload", data={"chart_file": (io.BytesIO(chart_bytes), filename)},
+            content_type="multipart/form-data", follow_redirects=True,
+        )
+
+    def test_upload_lists_it_and_the_same_file_again_adds_nothing(self, perm_client, app):
+        client = perm_client(*MANAGE)
+        chart = make_chart("web", "1.0.0")
+        assert "web 1.0.0 uploaded." in self._upload(client, chart).get_data(as_text=True)
+        assert "already uploaded" in self._upload(client, chart).get_data(as_text=True)
+        changed = self._upload(client, make_chart("web", "1.0.0", {"web/values.yaml": "x: 1\n"}))
+        assert "already uploaded with different contents" in changed.get_data(as_text=True)
+        bad = self._upload(client, b"not a chart")
+        assert "isn&#39;t a .tgz or .zip file" in bad.get_data(as_text=True)
+        with app.app_context():
+            assert HelmChartUpload.query.count() == 1
+        html = client.get("/helm-charts/").get_data(as_text=True)
+        assert "web 1.0.0" in html and "No manifests" in html
+
+    @staticmethod
+    def _store(app, chart_bytes):
+        from app.services.deployment.helm import add_chart_upload, load_chart_upload
+
+        with app.app_context():
+            data, info = load_chart_upload(chart_bytes)
+            upload = add_chart_upload(data, info, "web-1.0.0.tgz")
+            db.session.commit()
+            return upload.id
+
+    def test_download_gives_back_the_stored_tgz(self, perm_client, app):
+        chart = make_chart("web", "1.0.0")
+        chart_id = self._store(app, chart)
+        response = perm_client("deployment_manifest.view").get(f"/helm-charts/{chart_id}/download")
+        assert response.data == chart and "web-1.0.0.tgz" in response.headers["Content-Disposition"]
+
+    def test_view_only_sees_no_upload_or_delete(self, perm_client, app):
+        self._store(app, make_chart())
+        client = perm_client("deployment_manifest.view")
+        html = client.get("/helm-charts/").get_data(as_text=True)
+        assert "Download" in html and "upload-chart-modal" not in html and "delete-chart-modal" not in html
+        assert client.post("/helm-charts/upload").status_code == 403
+
+    def test_delete_unlinks_manifests_and_fails_their_queued_deploys(self, perm_client, app, server_id):
+        client = perm_client(*MANAGE)
+        _create(client, server_id, make_chart())
+        with app.app_context():
+            manifest = DeploymentManifest.query.one()
+            chart_id = manifest.helm_chart_upload_id
+            run, _count = enqueue_deployment_run(manifests=[manifest], triggered_by=None)
+            execution_id = DeploymentExecution.query.filter_by(run_id=run.id).one().id
+
+        page = client.get("/helm-charts/").get_data(as_text=True)
+        assert "1 manifest" in page and "Used by 1 manifest(s)" in page
+
+        response = client.post(f"/helm-charts/{chart_id}/delete", follow_redirects=True)
+        assert "1 manifest(s) need a new chart." in response.get_data(as_text=True)
+        with app.app_context():
+            manifest = DeploymentManifest.query.one()
+            assert HelmChartUpload.query.count() == 0 and manifest.needs_chart
+            execution = DeploymentExecution.query.get(execution_id)
+            assert execution.status == "failed" and "was deleted" in execution.log
+            with pytest.raises(Exception, match="needs a new chart"):
+                HelmChart.for_manifest(manifest)
+        manifests_page = client.get("/deployment-manifests/").get_data(as_text=True)
+        assert "Needs a new chart" in manifests_page

@@ -63,7 +63,7 @@ MASIMPLE CICD{% endblock %}
 {% set show_restart = can_stop and current_user.has_permission("deployment.restart") %}
 {% set show_stop = can_stop and current_user.has_permission("deployment.stop") %}
 {% set show_detect = can_deploy and current_user.has_permission("deployment.deploy") %}
-{% set rail = 'entry-rail-warning' if not manifest.target_servers else ('entry-rail-success' if can_stop else '') %}
+{% set rail = 'entry-rail-warning' if not manifest.target_servers or manifest.needs_chart else ('entry-rail-success' if can_stop else '') %}
 <tr
   class="manifest-row entry-row {{ rail }}"
   data-search="{{ [manifest.name, manifest.group_name, manifest.target_servers|map(attribute='name')|join(' '), manifest.helm_chart_name, manifest.helm_release_name, manifest.helm_namespace, 'helm' if manifest.is_helm else '']|select|join(' ')|lower }}"
@@ -95,6 +95,9 @@ MASIMPLE CICD{% endblock %}
       Plain YAML with no version placeholders
       {% endif %}
     </div>
+    {% if manifest.needs_chart %}
+    <div class="mt-0.5 text-xs text-warning">Needs a new chart: its uploaded chart was deleted. Edit it to pick one.</div>
+    {% endif %}
     {% if manifest.allowed_users %}
     <div class="mt-1 text-xs text-base-content/60">
       Only {% for user in manifest.allowed_users %}{{ user.full_name or user.username }}{{ ', ' if not loop.last else '' }}{% endfor %} can deploy
@@ -355,27 +358,30 @@ MASIMPLE CICD{% endblock %}
   </div>
 
   <div class="{{ upload_class }} sm:col-span-2">
+    {{ form.helm_chart_upload_id.label(class="label text-sm") }}
+    {{ form.helm_chart_upload_id(class="helm-chart-upload-id select select-bordered select-sm w-full") }}
+    {% for error in form.helm_chart_upload_id.errors %}
+    <p class="text-error text-sm">{{ error }}</p>
+    {% endfor %}
+    <p class="mt-1 text-xs text-base-content/60">
+      Charts are shared by every manifest and managed on
+      <a class="link" href="{{ url_for('helm_charts.index') }}">Helm Charts</a>. To roll back, pick an earlier version,
+      save, then use Update.
+    </p>
+  </div>
+  <div class="{{ upload_class }} sm:col-span-2">
     {{ form.helm_chart_file.label(class="label text-sm") }}
     {{ form.helm_chart_file(class="helm-chart-file-input file-input file-input-bordered file-input-sm w-full", accept=".tgz,.tar.gz,.zip,application/gzip,application/zip") }}
     {% for error in form.helm_chart_file.errors %}
     <p class="text-error text-sm">{{ error }}</p>
     {% endfor %}
     <p class="mt-1 text-xs text-base-content/60">
+      Optional: a file chosen here is added to the uploaded charts and deployed instead of the one picked above.
       Make a .tgz with <code>helm package &lt;chart-folder&gt;</code>, or zip the chart's folder (the one with
       Chart.yaml); a .zip is turned into a .tgz when it's uploaded. If the chart has dependencies, run
       <code>helm dependency update</code> first so they're packaged inside. Up to 10 MB.
     </p>
   </div>
-  {% if form.helm_chart_upload_version.choices %}
-  <div class="{{ upload_class }} sm:col-span-2">
-    {{ form.helm_chart_upload_version.label(class="label text-sm") }}
-    {{ form.helm_chart_upload_version(class="helm-chart-upload-version select select-bordered select-sm w-full") }}
-    <p class="mt-1 text-xs text-base-content/60">
-      A new upload is added here and becomes the version to deploy. To roll back, pick an earlier version,
-      save, then use Update.
-    </p>
-  </div>
-  {% endif %}
 
   {{ helm_field(form.helm_release_name, "Lowercase letters, numbers and dashes. Can't be changed while deployed.", placeholder="checkout-api") }}
   {{ helm_field(form.helm_namespace, "Created if it doesn't exist. Can't be changed while deployed.", placeholder="apps") }}
