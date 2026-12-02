@@ -3,6 +3,9 @@ services:
     build: .
     env_file:
       - .env
+    environment:
+      # Background workers run in the `worker` service below instead.
+      RUN_WORKERS: "0"
     ports:
       - "8000:8000"
     volumes:
@@ -18,6 +21,24 @@ services:
       # degrading Builder branch/Dockerfile pickers (and worse, hiding an
       # already-saved Builder's own branch from its edit form) until the
       # next manual Re-sync or build re-clones them.
+      - repo_clones:/app/data/repos
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Build, deploy, live-status, workflow and bot workers (worker.py), apart
+  # from the web process so a long build or a slow kubectl call doesn't take
+  # threads or DB connections away from page requests. Needs the Docker
+  # socket (image builds) and the repo clones; web keeps both too, for the
+  # /config Test Connection button and the Builder form's branch pickers.
+  worker:
+    build: .
+    env_file:
+      - .env
+    command: ["python", "worker.py"]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
       - repo_clones:/app/data/repos
     depends_on:
       db:

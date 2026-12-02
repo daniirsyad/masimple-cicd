@@ -28,6 +28,25 @@ Then ask me what to work on next rather than assuming.
 ## Current state
 
 - **1292 tests passing** (as of the last full run).
+- **This session's work, part 23**: the background workers moved out of
+  the web process (asked whether to rewrite the app in Go/Rust; the answer
+  was no, and splitting off the workers was the improvement picked):
+  1. `create_app()` starts the build/deploy/status-poller/workflow/
+     Telegram/Discord workers only when `RUN_WORKERS` is unset or `1`, so
+     `flask run` in dev is unchanged. New `worker.py` (repo root) runs them
+     alone: it sets `runtime.WORKER_PROCESS = True` (otherwise
+     `is_werkzeug_reloader_parent` treats a non-gunicorn process with
+     `app.debug` as the reloader parent and starts nothing) and exits on
+     SIGTERM (as PID 1, Python ignores it without a handler).
+  2. `entrypoint.sh` runs a given command (`python worker.py`) after the
+     DB wait instead of gunicorn. docker-compose (+ override, podman) has a
+     `worker` service; `web` gets `RUN_WORKERS=0` but keeps `docker.sock`
+     (the /config Test Connection button pings Docker) and the repo
+     clones. k8s/deployment.yaml has a `worker` container in the same pod
+     (kaniko needs the same node and hostPath).
+  3. Checked: with `RUN_WORKERS=0` no threads start; `worker.py` starts
+     all 10 worker threads and exits 0 within 0.2 s of SIGTERM. Not yet
+     deployed.
 - **This session's work, part 22** — uploaded Helm charts made reusable
   across manifests, plus a page to manage them (asked: "make the uploaded
   chart reusable and add the page to manage the chart"):

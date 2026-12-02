@@ -96,6 +96,9 @@ spec:
           env:
             - name: FLASK_ENV
               value: "production"
+            # The "worker" container below runs the background workers.
+            - name: RUN_WORKERS
+              value: "0"
             # Only read by the "kaniko" build engine, to pin its per-build
             # Job's pod to this exact node (a hostPath volume is
             # node-local, so the Job must land wherever this pod actually
@@ -132,6 +135,35 @@ spec:
               port: 8000
             initialDelaySeconds: 15
             periodSeconds: 20
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+            limits:
+              cpu: "1"
+              memory: "1Gi"
+        # Build, deploy, live-status, workflow and bot workers (worker.py),
+        # in their own process so builds and kubectl calls don't take
+        # threads or DB connections away from page requests. Same pod as
+        # web: kaniko builds need this node and the same app-data hostPath.
+        - name: worker
+          image: "<YOUR_REGISTRY>/masimple-cicd:<TAG>"
+          args: ["python", "worker.py"]
+          env:
+            - name: FLASK_ENV
+              value: "production"
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            - name: KANIKO_WORKSPACE_HOST_PATH
+              value: "<NODE_LOCAL_PATH_FOR_APP_DATA>"
+          envFrom:
+            - secretRef:
+                name: masimple-cicd-secrets
+          volumeMounts:
+            - name: app-data
+              mountPath: /app/data
           resources:
             requests:
               cpu: "250m"

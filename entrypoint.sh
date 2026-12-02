@@ -35,6 +35,12 @@ PY
 # behind-head DB no longer gets silently migrated on every boot; a human
 # has to click through it once.
 
+# A command given to the container (docker-compose `worker` service:
+# `python worker.py`) runs instead of gunicorn, after the DB wait above.
+if [ "$#" -gt 0 ]; then
+    exec "$@"
+fi
+
 echo "Starting application..."
 # --worker-class gthread + --threads: plain sync workers (the previous
 # setting) each block entirely on one request at a time, so a single open

@@ -259,11 +259,15 @@ def create_app(config_name=None):
     app.register_blueprint(workflows_bp, url_prefix="/workflows")
     app.register_blueprint(yaml_generator_bp, url_prefix="/yaml-generator")
 
-    start_worker(app)
-    start_deployment_worker(app)
-    start_deployment_status_poller(app)
-    start_workflow_worker(app)
-    start_telegram_worker(app)
-    start_discord_worker(app)
+    # RUN_WORKERS=0 on the web process when worker.py runs them in a process
+    # of their own (docker-compose `worker` service, k8s `worker` container),
+    # so builds and kubectl calls don't share threads/DB pool with pages.
+    if os.environ.get("RUN_WORKERS", "1") == "1":
+        start_worker(app)
+        start_deployment_worker(app)
+        start_deployment_status_poller(app)
+        start_workflow_worker(app)
+        start_telegram_worker(app)
+        start_discord_worker(app)
 
     return app

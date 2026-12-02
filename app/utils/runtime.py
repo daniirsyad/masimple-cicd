@@ -1,6 +1,10 @@
 import os
 import sys
 
+# Set by worker.py: the standalone worker process is never a reloader parent,
+# even with app.debug on and no gunicorn.
+WORKER_PROCESS = False
+
 
 def is_werkzeug_reloader_parent(app):
     """True only for Werkzeug's own dev-server reloader *parent* process —
@@ -20,4 +24,4 @@ def is_werkzeug_reloader_parent(app):
     that's actually serving requests, checking for it rules out gunicorn
     workers being mistaken for a Werkzeug reloader parent.
     """
-    return app.debug and "gunicorn" not in sys.modules and os.environ.get("WERKZEUG_RUN_MAIN") != "true"
+    return not WORKER_PROCESS and app.debug and "gunicorn" not in sys.modules and os.environ.get("WERKZEUG_RUN_MAIN") != "true"
