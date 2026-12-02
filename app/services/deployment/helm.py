@@ -273,6 +273,38 @@ def read_chart_values(data):
                 return archive.extractfile(member).read().decode("utf-8", errors="replace")
     return ""
 
+
+# `.Values.image.tag`, `$.Values.image.tag`: the dotted path after .Values.
+_VALUES_REF_RE = re.compile(r"\.Values((?:\.[A-Za-z_][A-Za-z0-9_]*)+)")
+
+
+def values_from_templates(data):
+    """For a chart with no values.yaml: a values.yaml skeleton of every
+    `.Values.x.y` its own templates (not subcharts') use, each left empty.
+    Names only: what they should be set to isn't in the chart.
+    ponytail: `index .Values "x"` and values passed through `include`/`tpl`
+    aren't seen."""
+    tree = {}
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as archive:
+        for member in archive.getmembers():
+            parts = member.name.split("/")
+            if not member.isfile() or len(parts) < 3 or parts[1] != "templates" or member.size > MAX_CHART_YAML_BYTES:
+                continue
+            text = archive.extractfile(member).read().decode("utf-8", errors="replace")
+            for match in _VALUES_REF_RE.finditer(text):
+                node = tree
+                *parents, leaf = match.group(1).strip(".").split(".")
+                for key in parents:
+                    if not isinstance(node.get(key), dict):
+                        node[key] = {}
+                    node = node[key]
+                node.setdefault(leaf, None)
+    if not tree:
+        return ""
+    dumped = yaml.safe_dump(tree, sort_keys=True, default_flow_style=False)
+    return re.sub(r": null$", ":", dumped, flags=re.MULTILINE)
+
+
 def zip_to_chart_tgz(data):
     """A .zip of a chart folder (or of its contents) repackaged in memory as
     the .tgz `helm package` would make: one top folder named after the chart.

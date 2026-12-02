@@ -454,7 +454,21 @@ class TestViewValues:
         html = client.get(f"/helm-charts/{chart_id}/values").get_data(as_text=True)
         assert "image:\n  tag: &lt;latest&gt;" in html
 
-    def test_a_chart_without_values_says_so(self, perm_client, app):
+    def test_a_chart_without_values_or_references_says_so(self, perm_client, app):
         chart_id = TestHelmChartsPage._store(app, make_chart())
         html = perm_client("deployment_manifest.view").get(f"/helm-charts/{chart_id}/values").get_data(as_text=True)
-        assert "has no values.yaml" in html
+        assert "its templates use no values" in html
+
+    def test_without_values_yaml_lists_what_the_templates_use(self, perm_client, app):
+        templates = {
+            "web/templates/deployment.yaml": "image: {{ .Values.image.repo }}:{{ $.Values.image.tag }}\n"
+                                             "replicas: {{ .Values.replicas }}\n",
+            "web/templates/sub/svc.yaml": "port: {{ .Values.ports.web.target | default 80 }}\n",
+            # A subchart's own values aren't this chart's.
+            "web/charts/redis/templates/x.yaml": "{{ .Values.redisOnly }}\n",
+        }
+        chart_id = TestHelmChartsPage._store(app, make_chart(files=templates))
+        html = perm_client("deployment_manifest.view").get(f"/helm-charts/{chart_id}/values").get_data(as_text=True)
+        assert "These are the values its templates use" in html
+        assert "image:\n  repo:\n  tag:\nports:\n  web:\n    target:\nreplicas:\n" in html
+        assert "redisOnly" not in html

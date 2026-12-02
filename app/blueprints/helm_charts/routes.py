@@ -8,7 +8,7 @@ from app.blueprints.helm_charts import helm_charts_bp
 from app.blueprints.helm_charts.forms import HelmChartUploadForm
 from app.extensions import db
 from app.models import DeploymentExecution, DeploymentManifest, HelmChartUpload
-from app.services.deployment.helm import ChartArchiveError, add_chart_upload, load_chart_upload, read_chart_values
+from app.services.deployment.helm import ChartArchiveError, add_chart_upload, load_chart_upload, read_chart_values, values_from_templates
 from app.services.deployment.worker import fail_queued_executions
 from app.utils.decorators import permission_required
 from app.utils.logger import log_activity
@@ -89,11 +89,14 @@ def values(chart_id):
     """The chart's default values, loaded into its View values dialog when
     first opened (the page itself never reads the archives)."""
     chart = HelmChartUpload.query.get_or_404(chart_id)
+    text, error, from_templates = None, None, False
     try:
-        text, error = read_chart_values(chart.data), None
+        text = read_chart_values(chart.data)
+        if not text.strip():
+            text, from_templates = values_from_templates(chart.data), True
     except ChartArchiveError as exc:
-        text, error = None, str(exc)
-    return render_template("helm_charts/_values.html", text=text, error=error)
+        error = str(exc)
+    return render_template("helm_charts/_values.html", text=text, error=error, from_templates=from_templates)
 
 
 @helm_charts_bp.route("/<uuid:chart_id>/delete", methods=["POST"])

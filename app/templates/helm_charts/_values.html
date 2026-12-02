@@ -1,7 +1,13 @@
 {% if error %}
 <p class="text-sm text-error">{{ error }}</p>
 {% elif text.strip() %}
+{% if from_templates %}
+<div class="alert alert-info mb-3 text-sm">
+  This chart has no values.yaml. These are the values its templates use, with no defaults: fill in what each one
+  should be in the manifest's values.
+</div>
+{% endif %}
 <pre class="max-h-[60vh] overflow-auto rounded-lg bg-base-200 p-3 font-mono text-xs">{{ text }}</pre>
 {% else %}
-<p class="text-sm text-base-content/60">This chart has no values.yaml, so it has no default values.</p>
+<p class="text-sm text-base-content/60">This chart has no values.yaml, and its templates use no values.</p>
 {% endif %}

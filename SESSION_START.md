@@ -27,7 +27,7 @@ Then ask me what to work on next rather than assuming.
 
 ## Current state
 
-- **1291 tests passing** (as of the last full run).
+- **1292 tests passing** (as of the last full run).
 - **This session's work, part 22** — uploaded Helm charts made reusable
   across manifests, plus a page to manage them (asked: "make the uploaded
   chart reusable and add the page to manage the chart"):
@@ -64,7 +64,12 @@ Then ask me what to work on next rather than assuming.
      chart's values.yaml (`read_chart_values()` in helm.py, from the stored
      archive, no `helm` call) as a fragment, fetched by `hx-get` +
      `hx-trigger="click once"` into the row's dialog. The dev DB's only
-     chart has no values.yaml, so it shows "has no default values".
+     chart has no values.yaml; see 7.
+  7. No values.yaml: `values_from_templates()` (helm.py) builds an empty
+     values.yaml of every `.Values.x.y` in the chart's own templates
+     (subcharts skipped; `index .Values "x"` not seen), shown with a note
+     that they have no defaults. On the dev chart it matches the keys its
+     manifest sets.
 - **This session's work, part 21** — the loading bar sometimes stayed on
   (asked: "the loading bar is sometime always showing"). Reproduced on
   production in headless Chromium:
