@@ -33,7 +33,9 @@ class ImageBuild(db.Model):
     registry_name = db.Column(db.String, nullable=True)
     image_tag = db.Column(db.String, nullable=True)
     image_size = db.Column(db.BigInteger, nullable=True)
-    build_log = db.Column(db.Text, nullable=True)
+    # Deferred: list pages and polls load many builds and never show the log
+    # (only a running build's tail), so it's read only when accessed.
+    build_log = db.deferred(db.Column(db.Text, nullable=True))
     queue_position = db.Column(db.Integer, nullable=True)
     started_at = db.Column(db.DateTime, nullable=True)
     finished_at = db.Column(db.DateTime, nullable=True)

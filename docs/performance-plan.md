@@ -234,3 +234,12 @@ keeps today's behavior.
   cost is in the requests around it (steps 1 and 5).
 - **Pre-rendered or cached HTML pages:** pages are per-user (permissions) and
   live (statuses), and they're cheap once steps 3–4 are done.
+
+## Large columns deferred (2026-12-02)
+
+`ImageBuild.build_log`, `DeploymentExecution.log` and `.rendered_yaml` are
+deferred on the model: list pages loaded them for every row and never showed
+them. Dev DB server time: Deployment Manifests 44 -> 29 ms, Builders 36 -> 32
+ms, Images 22 -> 20 ms. Deployment Runs detail `undefer`s `log` (it shows
+every execution's tail); `test_run_detail_loads_execution_logs_in_one_query`
+checks it.

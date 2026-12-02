@@ -28,6 +28,23 @@ Then ask me what to work on next rather than assuming.
 ## Current state
 
 - **1292 tests passing** (as of the last full run).
+- **This session's work, part 25**: large columns kept out of list
+  queries (asked: "do #3", from a list of improvements):
+  1. Measured the dev DB: `error_logs.traceback` 20 MB / 3475 rows (the
+     error page shows each, so left as is), `image_builds.build_log` avg
+     8 KB, `deployment_executions.rendered_yaml` avg 3 KB. Postgres TOASTs
+     them already; the cost was the ORM reading them for every row.
+  2. `ImageBuild.build_log`, `DeploymentExecution.log` and `.rendered_yaml`
+     are `db.deferred` (no migration). Readers that touch one row (worker,
+     a running build's log tail) load it on access; Deployment Runs detail
+     reads every execution's log, so it `undefer`s it; the list's own
+     `defer()` options are gone (the model does it). `changed_files` not
+     deferred: history.py reads it for every image on a list.
+  3. New `test_run_detail_loads_execution_logs_in_one_query` (fails with 12
+     vs 9 queries without the undefer). Dev DB server time: Manifests 44 ->
+     29 ms, Builders 36 -> 32, Images 22 -> 20. 1293 tests pass.
+  4. The live-status poller now does one extra query per deployed app for
+     `rendered_yaml`; it runs in worker.py, not on page requests.
 - **This session's work, part 24**: ruff and mypy added (asked: "add
   ruff and mypy"):
   1. `pyproject.toml` (new): ruff `E4/E7/E9/F/B/I`, line length 120,

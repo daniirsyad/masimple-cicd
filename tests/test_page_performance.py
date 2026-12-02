@@ -9,8 +9,10 @@ from app.extensions import db
 from app.models import (
     BuildBatch,
     Builder,
+    DeploymentExecution,
     DeploymentManifest,
     DeploymentManifestVersionBinding,
+    DeploymentRun,
     DeploymentServer,
     GitSource,
     HelmChartUpload,
@@ -182,5 +184,34 @@ def test_list_page_queries_do_not_grow_with_rows(app, perm_client, list_entities
     assert few.status_code == 200
     _add_rows(app, list_entities, 3)
     many = client.get(path)
+    assert many.status_code == 200
+    assert _query_count(many) == _query_count(few)
+
+
+def test_run_detail_loads_execution_logs_in_one_query(app, perm_client, list_entities):
+    # DeploymentExecution.log is deferred on the model; the detail page shows
+    # every execution's log tail, so it must undefer it, not load one by one.
+    with app.app_context():
+        run = DeploymentRun(action="deploy", status="success")
+        db.session.add(run)
+        db.session.commit()
+        run_id = run.id
+
+    def add_executions(count):
+        with app.app_context():
+            for _ in range(count):
+                db.session.add(DeploymentExecution(
+                    run_id=run_id, server_id=list_entities["server_id"], status="success",
+                    log="applied\nrolled out", rendered_yaml="kind: Deployment",
+                ))
+            db.session.commit()
+
+    client = perm_client("deployment_run.view")
+    add_executions(1)
+    few = client.get(f"/deployment-runs/{run_id}")
+    assert few.status_code == 200
+    assert b"rolled out" in few.data
+    add_executions(3)
+    many = client.get(f"/deployment-runs/{run_id}")
     assert many.status_code == 200
     assert _query_count(many) == _query_count(few)

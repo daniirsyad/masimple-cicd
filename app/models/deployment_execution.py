@@ -61,7 +61,8 @@ class DeploymentExecution(db.Model):
     # Snapshot of the manifest's YAML with every placeholder substituted, for
     # audit — never mutated after the fact even if the manifest itself is
     # later edited.
-    rendered_yaml = db.Column(db.Text, nullable=True)
+    # Deferred, like `log`: read only when accessed (see that comment).
+    rendered_yaml = db.deferred(db.Column(db.Text, nullable=True))
     # Helm manifests only: the release this execution installed (or acts
     # on), so a later Stop/Restart/status check uses what was actually
     # installed even if the manifest's release name/namespace was edited.
@@ -73,7 +74,10 @@ class DeploymentExecution(db.Model):
     # execution in that same run has failed (see worker._update_run_status),
     # implementing "abort remaining on first failure" for a group deploy.
     status = db.Column(db.String, default="queued", nullable=False)
-    log = db.Column(db.Text, nullable=True)
+    # Deferred: list pages (Manifests' current deployments, Deployment Runs)
+    # load many executions and never show it. A page that reads it for
+    # every row must load it with .options(undefer(DeploymentExecution.log)).
+    log = db.deferred(db.Column(db.Text, nullable=True))
     # Live-status poller's last look, only ever set/refreshed on whichever
     # execution is currently the latest for its (manifest_id, server_id)
     # pair — see worker.get_current_deployment / worker._status_poll_loop.

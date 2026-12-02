@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime, timedelta
 
 from flask import jsonify, render_template, request
-from sqlalchemy.orm import defer, joinedload, load_only
+from sqlalchemy.orm import joinedload, load_only, undefer
 
 from app.blueprints.deployment_runs import deployment_runs_bp
 from app.models import DeploymentExecution, DeploymentManifest, DeploymentRun, DeploymentServer
@@ -91,16 +91,14 @@ def index():
         page=page, per_page=PER_PAGE, error_out=False
     )
 
-    # One query for the page's executions, without their logs and rendered
-    # YAML (large, and unused here), each with only its manifest's name.
+    # One query for the page's executions (log and rendered YAML are
+    # deferred on the model), each with only its manifest's name.
     run_ids = [run.id for run in pagination.items]
     executions_by_run = {}
     if run_ids:
         for execution in (
             DeploymentExecution.query.filter(DeploymentExecution.run_id.in_(run_ids))
             .options(
-                defer(DeploymentExecution.log),
-                defer(DeploymentExecution.rendered_yaml),
                 joinedload(DeploymentExecution.manifest).load_only(DeploymentManifest.id, DeploymentManifest.name),
             )
             .all()
@@ -133,7 +131,10 @@ def index():
 def detail(run_id):
     run = DeploymentRun.query.get_or_404(run_id)
     executions = (
-        DeploymentExecution.query.filter_by(run_id=run.id).order_by(DeploymentExecution.created_at.asc()).all()
+        DeploymentExecution.query.filter_by(run_id=run.id)
+        .options(undefer(DeploymentExecution.log))
+        .order_by(DeploymentExecution.created_at.asc())
+        .all()
     )
     return render_template(
         "deployment_runs/detail.html",
