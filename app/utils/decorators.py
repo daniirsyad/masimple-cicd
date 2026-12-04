@@ -18,16 +18,17 @@ def _permission_denied_message(code):
     return f"You don't have permission to do this ({code})."
 
 
-def permission_required(code):
+def permission_required(code, *other_codes):
     """Redirect to login if unauthenticated (e.g. expired session); abort 403 if
-    the current user's role doesn't grant the given permission code."""
+    the current user's role grants none of the given permission codes (one
+    is enough, for a page that several permissions each open part of)."""
 
     def decorator(view_func):
         @wraps(view_func)
         def wrapped(*args, **kwargs):
             if not current_user.is_authenticated:
                 return login_manager.unauthorized()
-            if not current_user.has_permission(code):
+            if not any(current_user.has_permission(c) for c in (code, *other_codes)):
                 abort(403, description=_permission_denied_message(code))
             return view_func(*args, **kwargs)
 

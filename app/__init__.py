@@ -242,6 +242,7 @@ def create_app(config_name=None):
     from app.services.deployment.worker import start_status_poller as start_deployment_status_poller
     from app.services.deployment.worker import start_worker as start_deployment_worker
     from app.services.discord.worker import start_worker as start_discord_worker
+    from app.services.log_retention import start_log_retention
     from app.services.telegram.worker import start_worker as start_telegram_worker
     from app.services.workflow.worker import start_worker as start_workflow_worker
 
@@ -281,5 +282,6 @@ def create_app(config_name=None):
         start_workflow_worker(app)
         start_telegram_worker(app)
         start_discord_worker(app)
+        start_log_retention(app)
 
     return app

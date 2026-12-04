@@ -304,16 +304,8 @@ def run():
             show_in_navbar=False,
             show_in_sidebar=True,
         )
-        get_or_create(
-            "AI Settings",
-            parent_id=image_builder.id,
-            url="/ai-settings",
-            permission_code="aiprovider.manage",
-            order=7,
-            icon=_BOT_ICON,
-            show_in_navbar=False,
-            show_in_sidebar=True,
-        )
+        # AI Settings is the AI tab of System Configuration now (no menu row
+        # of its own; migration 7c1f0e9b2d34 removes it from existing installs).
 
         # Added after "System" (order=4) was already seeded on existing
         # installs — get_or_create leaves already-existing rows' order

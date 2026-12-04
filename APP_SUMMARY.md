@@ -509,7 +509,7 @@ backs the forgot-password flow: single-use, 15-minute expiry.
 - **`/logs`** (Activity) and **`/logs/errors`** (Error) — filterable
   (user/action/date range for Activity; source/date range for Errors), both
   behind the same `logs.view` permission, tab-switcher between the two.
-- **`/ai-settings`** — configure AI providers (API key, model, active
+- **`/ai-settings`** (now the AI tab of `/config`; `/ai-settings/` redirects there) — configure AI providers (API key, model, active
   flag) and the editable prompt template used for description generation.
 - **`/github`** — GitHub token connections; per-connection repo listing via
   the API; **Register** (mandatory immediate clone into a persistent local
@@ -579,7 +579,13 @@ backs the forgot-password flow: single-use, 15-minute expiry.
   commit-count badge, opening a modal with the full per-commit SHA/author/
   message/date list — sourced from `ImageBuildCommit`, nothing is tracked
   for a build that predates commit tracking ("not tracked" shown instead).
-- **`/config`** — System Configuration (`system.manage`): timezone, session
+- **`/config`** — System Configuration, in tabs (General, Builds &
+  deploys, Security, Notifications, Logs, AI; `?tab=` opens one). Settings
+  tabs need `system.manage`; the AI tab (`aiprovider.manage`) is the former
+  AI Settings page, whose `/ai-settings/...` routes now render here. The
+  Logs tab sets how many days Activity and Error Logs are kept (empty =
+  forever); `app/services/log_retention.py` deletes older rows hourly.
+  Settings: timezone, session
   timeout, build engine, an optional App URL (this app's own public
   address — used only to build clickable Link buttons in Discord
   notifications; omitted from those messages when blank), duplicate-title

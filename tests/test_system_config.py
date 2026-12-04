@@ -496,3 +496,75 @@ class TestSessionTimeout:
         # any authenticated request re-syncs app.permanent_session_lifetime
         config_client.get("/config/")
         assert app.permanent_session_lifetime == timedelta(minutes=15)
+
+
+class TestTabs:
+    def test_tabs_render_and_tab_param_picks_the_open_one(self, config_client):
+        html = config_client.get("/config/?tab=logs").get_data(as_text=True)
+        for key in ("general", "builds", "security", "notifications", "logs"):
+            assert f'id="config-tab-{key}"' in html
+        # No aiprovider.manage: no AI tab.
+        assert 'id="config-tab-ai"' not in html
+        assert 'class="tab whitespace-nowrap tab-active"\n    >Logs' in html
+
+    def test_failed_save_opens_the_tab_with_the_error(self, config_client):
+        html = config_client.post("/config/", data={
+            "timezone": "UTC", "session_timeout_minutes": "60", "build_engine": "docker",
+            "deployment_status_check_interval_seconds": "60", "commit_log_limit": "20",
+            "max_login_attempts": "5", "activity_log_retention_days": "0", "tab": "general",
+        }).get_data(as_text=True)
+        assert 'id="config-panel-logs" role="tabpanel" aria-labelledby="config-tab-logs" class="config-panel flex flex-col gap-4 "' in html
+
+    def test_ai_only_user_sees_just_the_ai_tab_and_cannot_save_settings(self, perm_client):
+        client = perm_client("aiprovider.manage")
+        html = client.get("/config/").get_data(as_text=True)
+        assert 'id="config-tab-ai"' in html and 'id="config-tab-general"' not in html
+        assert 'id="config-form"' not in html
+        assert client.post("/config/", data={"timezone": "UTC"}).status_code == 403
+
+    def test_old_ai_settings_url_redirects_to_the_ai_tab(self, perm_client):
+        response = perm_client("aiprovider.manage").get("/ai-settings/")
+        assert response.status_code == 302 and response.location.endswith("/config/?tab=ai")
+
+
+class TestLogRetention:
+    BASE = {"timezone": "UTC", "session_timeout_minutes": "60", "build_engine": "docker",
+            "deployment_status_check_interval_seconds": "60", "commit_log_limit": "20",
+            "max_login_attempts": "5"}
+
+    def test_save_and_clear_retention(self, config_client, app):
+        config_client.post("/config/", data={**self.BASE, "activity_log_retention_days": "90",
+                                             "error_log_retention_days": "30"})
+        with app.app_context():
+            config = get_system_config()
+            assert (config.activity_log_retention_days, config.error_log_retention_days) == (90, 30)
+        # A browser sends the emptied inputs as "".
+        config_client.post("/config/", data={**self.BASE, "activity_log_retention_days": "",
+                                             "error_log_retention_days": ""})
+        with app.app_context():
+            config = get_system_config()
+            assert config.activity_log_retention_days is None and config.error_log_retention_days is None
+
+    def test_purge_deletes_only_rows_past_their_period(self, app):
+        from app.models import ActivityLog, ErrorLog
+        from app.services.log_retention import purge_old_logs
+
+        now = datetime.utcnow()
+        with app.app_context():
+            config = get_system_config()
+            config.activity_log_retention_days = 10
+            config.error_log_retention_days = None  # forever
+            db.session.add_all([
+                ActivityLog(action="OLD", created_at=now - timedelta(days=11)),
+                ActivityLog(action="NEW", created_at=now - timedelta(days=9)),
+                ErrorLog(source="x", message="old", created_at=now - timedelta(days=400)),
+            ])
+            db.session.commit()
+
+            assert purge_old_logs(now) == {"activity": 1, "error": 0}
+            actions = {a.action for a in ActivityLog.query.all()}
+            assert "OLD" not in actions and {"NEW", "PURGE_OLD_LOGS"} <= actions
+            assert ErrorLog.query.count() == 1
+            # Nothing left to delete: no second record.
+            assert purge_old_logs(now) == {"activity": 0, "error": 0}
+            assert ActivityLog.query.filter_by(action="PURGE_OLD_LOGS").count() == 1

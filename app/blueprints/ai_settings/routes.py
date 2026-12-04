@@ -1,4 +1,4 @@
-from flask import flash, redirect, render_template, url_for
+from flask import flash, redirect, url_for
 
 from app.blueprints.ai_settings import ai_settings_bp
 from app.blueprints.ai_settings.forms import (
@@ -41,10 +41,9 @@ def _make_only_default(model, exclude_id=None):
     query.update({"is_default": False})
 
 
-def _render_settings(
+def ai_settings_context(
     provider_create_form=None,
     template_create_form=None,
-    open_modal=None,
     invalid_provider_edit=None,
     invalid_template_edit=None,
     test_form=None,
@@ -81,25 +80,35 @@ def _render_settings(
                 obj=template, prefix=_template_edit_prefix(template.id)
             )
 
-    return render_template(
-        "ai_settings/index.html",
+    return dict(
         providers=providers,
         templates=templates,
         provider_create_form=provider_create_form,
         template_create_form=template_create_form,
         provider_edit_forms=provider_edit_forms,
         template_edit_forms=template_edit_forms,
-        open_modal=open_modal,
         test_form=test_form,
         test_result=test_result,
         open_test_panel=open_test_panel,
     )
 
 
+def _render_settings(open_modal=None, **kwargs):
+    """The AI tab of the Configuration page, with these forms."""
+    from app.blueprints.system_config.routes import render_config_page
+
+    return render_config_page(active_tab="ai", open_modal=open_modal, **ai_settings_context(**kwargs))
+
+
+def _back_to_ai_tab():
+    return redirect(url_for("system_config.index", tab="ai"))
+
+
 @ai_settings_bp.route("/")
 @permission_required("aiprovider.manage")
 def index():
-    return _render_settings()
+    """AI settings live on the Configuration page's AI tab now."""
+    return _back_to_ai_tab()
 
 
 @ai_settings_bp.route("/providers/create", methods=["POST"])
@@ -130,7 +139,7 @@ def create_provider():
         )
 
         flash(f"AI provider '{provider.provider_type}' created.", "success")
-        return redirect(url_for("ai_settings.index"))
+        return _back_to_ai_tab()
 
     return _render_settings(provider_create_form=form, open_modal="create-provider-modal")
 
@@ -163,7 +172,7 @@ def edit_provider(provider_id):
         )
 
         flash(f"AI provider '{provider.provider_type}' updated.", "success")
-        return redirect(url_for("ai_settings.index"))
+        return _back_to_ai_tab()
 
     return _render_settings(
         open_modal=f"edit-provider-modal-{provider_id}", invalid_provider_edit=(provider_id, form)
@@ -188,7 +197,7 @@ def delete_provider(provider_id):
     )
 
     flash(f"AI provider '{provider_type}' deleted.", "success")
-    return redirect(url_for("ai_settings.index"))
+    return _back_to_ai_tab()
 
 
 @ai_settings_bp.route("/templates/create", methods=["POST"])
@@ -217,7 +226,7 @@ def create_template():
         )
 
         flash(f"Prompt template '{template.name}' created.", "success")
-        return redirect(url_for("ai_settings.index"))
+        return _back_to_ai_tab()
 
     return _render_settings(template_create_form=form, open_modal="create-template-modal")
 
@@ -247,7 +256,7 @@ def edit_template(template_id):
         )
 
         flash(f"Prompt template '{template.name}' updated.", "success")
-        return redirect(url_for("ai_settings.index"))
+        return _back_to_ai_tab()
 
     return _render_settings(
         open_modal=f"edit-template-modal-{template_id}", invalid_template_edit=(template_id, form)
@@ -272,7 +281,7 @@ def delete_template(template_id):
     )
 
     flash(f"Prompt template '{name}' deleted.", "success")
-    return redirect(url_for("ai_settings.index"))
+    return _back_to_ai_tab()
 
 
 @ai_settings_bp.route("/test-commit-message", methods=["POST"])

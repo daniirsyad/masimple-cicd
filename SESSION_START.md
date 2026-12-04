@@ -27,8 +27,36 @@ Then ask me what to work on next rather than assuming.
 
 ## Current state
 
-- **1318 tests passing** (as of the last full run).
-- **This session's work, part 29**: workflow groups and "run in order"
+- **1324 tests passing** (as of the last full run).
+- **This session's work, part 30**: log retention, a tabbed configuration
+  page, AI Settings folded into it (asked: "add retention period for log and
+  make it configurable. make config page is grouping using tab. and make AI
+  setting is single page in configuration page"):
+  1. Migration `a8c3e2e0448d`: `system_configs.activity_log_retention_days`
+     and `error_log_retention_days` (null = keep forever, the default).
+     `app/services/log_retention.py`: `purge_old_logs()` deletes older rows
+     and writes one `PURGE_OLD_LOGS` activity row when it deleted anything;
+     an hourly thread (`start_log_retention`, in the worker process) behind
+     advisory lock 917_442_104.
+  2. `/config/` has tabs: General, Builds & deploys, Security,
+     Notifications, Logs, AI. The settings tabs are one form (edits on
+     several tabs save together); `?tab=` picks the open tab, the save
+     redirects back to it, a failed save opens the tab with the error
+     (`TAB_FIELDS`). The tab list has `hx-boost="false"`: otherwise htmx
+     also follows the tab link and re-fetches the page, dropping unsaved
+     edits.
+  3. AI tab = the old AI Settings page (`ai_settings/_panel.html`). Its
+     routes still post to `/ai-settings/...` and render the config page
+     with the AI tab open; `/ai-settings/` redirects to `/config/?tab=ai`.
+     `permission_required` now takes several codes (any one is enough):
+     `/config/` opens with `system.manage` or `aiprovider.manage`, each
+     sees only its own tabs, and saving settings still needs
+     `system.manage`. Migration `7c1f0e9b2d34` deletes the "AI Settings"
+     menu row; `seed_menu.py` no longer creates it. An AI-only user has no
+     sidebar link now (the Configuration menu is `system.manage`).
+  4. Checked in headless Chromium through the sidebar (htmx navigation):
+     tab switching, a save across two tabs, the AI tab.
+- **Prior session's work, part 29**: workflow groups and "run in order"
   (asked: "tick by order then click run these only single time, so user no
   need to wait the workflow to run another workflow" and "workflow
   grouping"; designed first on a canvas):
@@ -56,7 +84,7 @@ Then ask me what to work on next rather than assuming.
   5. Gotcha found: htmx's settle step puts back the server-rendered
      attributes of any element whose id is on both pages, undoing JS class
      changes after `refreshPage()`; the run bar has no id for that reason.
-- **Prior session's work, part 28**: chart upload drop area and the cluster
+- **Earlier session's work, part 28**: chart upload drop area and the cluster
   pages' namespace picker (asked: "improve upload chart UI, better to use
   dropfile" and "filter by selection namespace"; designed first on a canvas,
   then "make sure the loading is in here when click the tab menu"):

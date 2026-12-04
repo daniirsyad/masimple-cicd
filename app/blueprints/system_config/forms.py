@@ -58,6 +58,13 @@ class SystemConfigForm(FlaskForm):
         "Max Failed Login Attempts (before an account is locked)",
         validators=[DataRequired(), NumberRange(min=1, max=100)],
     )
+    # Empty = keep that log forever (app/services/log_retention.py).
+    activity_log_retention_days = IntegerField(
+        "Keep activity logs for (days)", validators=[Optional(), NumberRange(min=1, max=3650)]
+    )
+    error_log_retention_days = IntegerField(
+        "Keep error logs for (days)", validators=[Optional(), NumberRange(min=1, max=3650)]
+    )
     telegram_notifications_enabled = BooleanField("Enable Telegram Notifications")
     # Write-only, same "leave blank to keep the existing value" pattern as
     # AIProviderConfigForm.api_key — never pre-filled from the stored

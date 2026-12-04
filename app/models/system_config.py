@@ -57,6 +57,12 @@ class SystemConfig(db.Model):
     # login attempt via get_system_config(), same "no restart needed"
     # pattern as commit_log_limit above.
     max_login_attempts = db.Column(db.Integer, nullable=False, default=5)
+    # Log retention (Configuration > Logs): Activity/Error Log rows older
+    # than this many days are deleted hourly by app/services/log_retention.py.
+    # Null keeps that log forever (the default, so nothing is deleted until
+    # someone sets a period).
+    activity_log_retention_days = db.Column(db.Integer, nullable=True)
+    error_log_retention_days = db.Column(db.Integer, nullable=True)
     # Telegram Bot API integration (app/services/telegram/) — used for
     # security notifications (wrong password, lockout, login — see
     # security_notification_user_id below), forgot-password reset links,
