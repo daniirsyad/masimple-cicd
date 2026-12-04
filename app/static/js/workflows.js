@@ -314,8 +314,10 @@ onPageReady(() => {
     row.className = "workflow-step-run-row";
     row.dataset.stepRunId = stepRun.id;
 
-    const typeBadgeClass = stepRun.step_type === "build" ? "badge-primary" : "badge-info";
-    const typeLabel = stepRun.step_type === "build" ? "Build" : "Deploy";
+    const [typeBadgeClass, typeLabel] = {
+      build: ["badge-primary", "Build"],
+      check: ["badge-secondary", "Check"],
+    }[stepRun.step_type] || ["badge-info", "Deploy"];
 
     let detailsHtml = "";
     if (stepRun.error) {
@@ -342,6 +344,17 @@ onPageReady(() => {
       link.href = stepRun.link.url;
       link.textContent = stepRun.link.label;
     }
+    const dotClasses = { success: "status-dot-success", failed: "status-dot-error" };
+    (stepRun.check_results || []).forEach((result) => {
+      const line = document.createElement("div");
+      line.className = "flex items-baseline gap-1.5";
+      const dot = document.createElement("span");
+      dot.className = `status-dot shrink-0 ${dotClasses[result.status] || ""}`;
+      const text = document.createElement("span");
+      text.textContent = `${result.manifest} on ${result.server}: ${result.message || "Checking..."}`;
+      line.append(dot, text);
+      row.querySelector(".step-run-details").append(line);
+    });
 
     return row;
   }

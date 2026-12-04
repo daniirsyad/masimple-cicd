@@ -1,5 +1,6 @@
 from app.models import User
 from app.services.bot_shared import (
+    PODS_NOT_CHECKED_NOTE,
     _deploy_label,
     _is_workflow_driven_batch,
     _is_workflow_driven_run,
@@ -175,6 +176,8 @@ def notify_deploy_finished(run):
     action_label = DEPLOY_ACTION_LABELS.get(run.action, "Deployment")
     status_label = RUN_STATUS_LABELS.get(run.status, run.status)
     text = f'{action_label} of "{_deploy_label(run)}" {status_label}.'
+    if run.status != "failed" and run.action in ("deploy", "restart"):
+        text += " " + PODS_NOT_CHECKED_NOTE
     return notify_user(user, text)
 
 

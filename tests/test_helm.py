@@ -7,7 +7,6 @@ import subprocess
 
 import pytest
 
-from app.services.deployment import kubernetes_provider
 from app.services.deployment.helm import HelmChart, HelmError, live_status_from_json, prepare_chart, show_values
 from app.services.deployment.kubernetes_provider import KubernetesProvider
 
@@ -52,7 +51,6 @@ def calls(monkeypatch):
         return responses.get(args[1], _completed(stdout="ok\n"))
 
     monkeypatch.setattr(subprocess, "run", _fake_run)
-    monkeypatch.setattr(kubernetes_provider, "rollback_on_failure_flag", lambda: "--rollback-on-failure")
     recorded.responses = responses
     return recorded
 
@@ -109,8 +107,8 @@ class TestPrepareChart:
 
 
 class TestHelmUpgrade:
-    def test_installs_with_values_file_wait_and_rollback(self, provider, calls):
-        result = provider.helm_upgrade(HTTPS_CHART, "web", "apps", "image:\n  tag: v9\n", wait_timeout_seconds=120)
+    def test_installs_with_values_file_and_no_wait(self, provider, calls):
+        result = provider.helm_upgrade(HTTPS_CHART, "web", "apps", "image:\n  tag: v9\n")
 
         assert result.success is True
         upgrade = calls[-1]
@@ -120,9 +118,9 @@ class TestHelmUpgrade:
             index = args.index(expected[0])
             assert args[index:index + 2] == expected
         assert "--create-namespace" in args
-        assert "--wait" in args and "--timeout=120s" in args and "--rollback-on-failure" in args
+        # A deploy never waits for pods (a pod check does), so no rollback either.
+        assert "--wait" not in args and "--rollback-on-failure" not in args and "--atomic" not in args
         assert upgrade["values"] == "image:\n  tag: v9\n"
-        assert upgrade["timeout"] > 120  # the subprocess deadline outlasts helm's own
 
     def test_each_call_gets_its_own_helm_home_and_kubeconfig(self, provider, calls):
         provider.helm_upgrade(HTTPS_CHART, "web", "apps", "")
@@ -130,11 +128,6 @@ class TestHelmUpgrade:
         for key in ("HELM_CONFIG_HOME", "HELM_CACHE_HOME", "HELM_DATA_HOME", "KUBECONFIG"):
             assert key in env
         assert not os.path.exists(env["HELM_CONFIG_HOME"])  # removed once the call returns
-
-    def test_zero_wait_skips_wait_and_rollback(self, provider, calls):
-        provider.helm_upgrade(HTTPS_CHART, "web", "apps", "", wait_timeout_seconds=0)
-        args = calls[-1]["args"]
-        assert "--wait" not in args and "--rollback-on-failure" not in args
 
     def test_failure_is_reported_with_helms_output(self, provider, calls):
         calls.responses["upgrade"] = _completed(returncode=1, stderr="UPGRADE FAILED: timed out")
@@ -173,26 +166,12 @@ class TestUninstallAndStatus:
 class TestHelmRestart:
     def test_rolling_restarts_each_workload_in_the_release_namespace(self, provider, calls):
         calls.responses["get"] = _completed(stdout=RELEASE_MANIFEST)
-        result = provider.helm_restart("web", "apps", wait_timeout_seconds=0)
+        result = provider.helm_restart("web", "apps")
 
         assert result.success is True
         assert calls[0]["args"] == ["helm", "get", "manifest", "web", "--namespace", "apps"]
         assert calls[1]["args"] == ["kubectl", "rollout", "restart", "deployment/web", "-n", "apps"]
-        assert len(calls) == 2  # the Service isn't restarted, and no wait was asked for
-
-    def test_waits_for_rollout_in_the_release_namespace(self, provider, calls, monkeypatch):
-        calls.responses["get"] = _completed(stdout=RELEASE_MANIFEST)
-        waited = {}
-
-        def _fake_wait(self, manifest_yaml, wait_timeout_seconds, default_namespace=None):
-            waited.update(timeout=wait_timeout_seconds, namespace=default_namespace)
-            from app.services.deployment.base import DeployResult
-
-            return DeployResult(success=True, log="ready")
-
-        monkeypatch.setattr(KubernetesProvider, "_wait_for_rollout", _fake_wait)
-        assert provider.helm_restart("web", "apps", wait_timeout_seconds=60).success is True
-        assert waited == {"timeout": 60, "namespace": "apps"}
+        assert len(calls) == 2  # the Service isn't restarted, and nothing waits
 
     def test_missing_release_fails(self, provider, calls):
         calls.responses["get"] = _completed(returncode=1, stderr="release: not found")

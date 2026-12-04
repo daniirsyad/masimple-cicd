@@ -2,18 +2,12 @@ from app.services.yaml_generator.render import rows_to_dict
 
 
 def build(fields: dict) -> dict:
-    """Shared by both `/yaml-generator` and the `/deployment-pods` Network
-    Policy CRUD — one source of truth for what a NetworkPolicy manifest dict
-    looks like, same precedent as ingress.py. Both callers hand this raw
-    WTForms `.data`-shaped values (a FieldList becomes a plain list of row
-    dicts, e.g. {"peer_type": ..., "value": ...} per peer row); this
-    function does all the interpretation, mirroring configmap.py/
-    service.py's use of rows_to_dict() for their own FieldList fields.
-    `pod_selector` accepts either shape directly: a plain {key: value} dict
-    (deployment_pods' own Form uses a "key=value per line" textarea, already
-    parsed into a dict before calling here) or raw FieldList rows (the YAML
-    Generator page's key/value rows, matching Deployment/Service/ConfigMap's
-    own `pod_selector`-equivalent fields on that same page).
+    """What a NetworkPolicy manifest dict looks like, for the
+    `/deployment-pods` Network Policy Form mode. Takes raw WTForms
+    `.data`-shaped values (a FieldList becomes a plain list of row dicts,
+    e.g. {"peer_type": ..., "value": ...} per peer row) and does all the
+    interpretation. `pod_selector` accepts a plain {key: value} dict or
+    key/value FieldList rows.
     """
     name = fields["name"]
     namespace = fields.get("namespace") or "default"

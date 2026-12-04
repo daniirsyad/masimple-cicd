@@ -1,5 +1,5 @@
 """Background workers in their own process: build, deploy, live-status,
-workflow, Telegram, Discord, log retention. The web process runs with
+pod check, workflow, Telegram, Discord, log retention. The web process runs with
 RUN_WORKERS=0."""
 import os
 import signal

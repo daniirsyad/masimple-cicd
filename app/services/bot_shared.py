@@ -14,6 +14,10 @@ from app.models import Builder, DeploymentManifest, WorkflowStepRun
 from app.services.build.prefill import compute_build_prefill
 from app.services.build.versioning import BUMP_TYPES
 
+# Ends a "deploy/restart finished" push: a deploy only applies, it doesn't
+# wait for pods (a pod check does).
+PODS_NOT_CHECKED_NOTE = "It was applied; its pods weren't checked (use Check pods)."
+
 # Shared spec for the four Deployment Manifest trigger actions — mirrors
 # deployment_manifests.routes._trigger_deploy_action /
 # _trigger_teardown_style_action, just table-driven instead of near-

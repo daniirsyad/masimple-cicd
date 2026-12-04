@@ -18,6 +18,8 @@ from app.models.menu import Menu
 from app.models.object import Object
 from app.models.password_reset_token import PasswordResetToken
 from app.models.permission import Permission
+from app.models.pod_check import PodCheck
+from app.models.pod_check_result import PodCheckResult
 from app.models.prompt_template import PromptTemplate
 from app.models.registry_target import RegistryTarget
 from app.models.repository import Repository
@@ -71,4 +73,6 @@ __all__ = [
     "WorkflowStepGroup",
     "WorkflowRun",
     "WorkflowStepRun",
+    "PodCheck",
+    "PodCheckResult",
 ]

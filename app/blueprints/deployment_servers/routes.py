@@ -6,7 +6,7 @@ from flask import flash, redirect, render_template, url_for
 from app.blueprints.deployment_servers import deployment_servers_bp
 from app.blueprints.deployment_servers.forms import DeploymentServerForm
 from app.extensions import db
-from app.models import DeploymentExecution, DeploymentServer, Role
+from app.models import DeploymentExecution, DeploymentServer, PodCheckResult, Role
 from app.models.deployment_manifest import deployment_manifest_servers
 from app.services.deployment.helpers import (
     API_CONNECTION_TYPE,
@@ -196,6 +196,7 @@ def delete(server_id):
     DeploymentExecution.query.filter_by(server_id=server.id).update(
         {"server_id": None, "server_name": name}, synchronize_session=False
     )
+    PodCheckResult.query.filter_by(server_id=server.id).update({"server_id": None}, synchronize_session=False)
     server_id_str = str(server.id)
     db.session.delete(server)
     db.session.commit()

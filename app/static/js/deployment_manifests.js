@@ -18,7 +18,7 @@ onPageReady(() => {
   // reads on submit (WTForms/Flask never see CodeMirror itself, only the
   // textarea it wraps). Falls back to the plain textarea untouched if the
   // vendored script failed to load. Shared init lives in yaml_editor.js
-  // (used here, by deployment_servers.js, and by yaml_generator.js). ---
+  // (used here and by deployment_servers.js). ---
   // Each editor is built when its modal first opens (lazyYamlEditor): this
   // page has one per manifest's edit/view modal.
   const editorGetters = {}; // textarea id -> () => CodeMirror instance or null
@@ -743,6 +743,8 @@ onPageReady(() => {
   }
 
   wireOneAndGroupButtons(".detect-one-btn", ".detect-group-btn", setupDetectModal());
+
+  wireOneAndGroupButtons(".check-one-btn", ".check-group-btn", window.PodCheck?.opener());
 
   // --- Drag-and-drop manifest ordering within a group — same Sortable
   // pattern as menu-reorder.js, one flat list per group (no nesting). ---

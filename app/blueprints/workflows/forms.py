@@ -69,3 +69,14 @@ class DeployStepForm(FlaskForm):
     manifest_ids = MultiCheckboxField("Individual Manifests (ungrouped only)", validators=[Optional()])
     on_failure = SelectField("If this step fails", choices=ON_FAILURE_CHOICES, validators=[DataRequired()])
     submit = SubmitField("Add Deploy Step")
+
+
+CHECK_WAIT_CHOICES = [(0, "Check once"), (60, "Up to 1 minute"), (300, "Up to 5 minutes"), (600, "Up to 10 minutes")]
+
+
+class CheckStepForm(DeployStepForm):
+    """Same manifest pick as a deploy step, plus how long to wait for the
+    pods to become ready (useful right after a deploy step)."""
+
+    wait_seconds = SelectField("Wait for pods to be ready", choices=CHECK_WAIT_CHOICES, coerce=int, default=0)
+    submit = SubmitField("Add Check Step")

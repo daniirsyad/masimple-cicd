@@ -1,12 +1,8 @@
 def build(fields: dict) -> dict:
-    """Shared by both `/yaml-generator` (single path/backend per host, via
-    the flat path/path_type/backend_service_name/backend_service_port keys)
-    and the `/deployment-pods` Ingress CRUD (one host with one-or-more
-    paths, via a `paths` list of the same four keys per entry) — one source
-    of truth for what an Ingress manifest dict looks like. `fields["paths"]`
-    takes priority when present; the flat keys are the fallback so the
-    existing YAML Generator form (which only ever submits one path) is
-    unaffected by the CRUD feature's multi-path support.
+    """What an Ingress manifest dict looks like, for the `/deployment-pods`
+    Ingress Form mode: one host with one-or-more paths, via a `paths` list
+    of path/path_type/backend_service_name/backend_service_port entries.
+    Without `paths`, those four flat keys give a single path.
     """
     name = fields["name"]
     namespace = fields.get("namespace") or "default"

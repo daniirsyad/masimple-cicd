@@ -8,7 +8,7 @@ from app.extensions import db
 
 class WorkflowStepRun(db.Model):
     """One WorkflowStep's execution within one WorkflowRun — exactly one of
-    `batch_id`/`deployment_run_id` is set, pointing at the real BuildBatch or
+    `batch_id`/`deployment_run_id`/`pod_check_id` is set, pointing at the real BuildBatch or
     DeploymentRun the orchestrator enqueued for this step (see
     app/services/workflow/worker.py._start_step), which the underlying
     build/deploy worker actually executes. `step_order`/`step_type` are
@@ -36,6 +36,7 @@ class WorkflowStepRun(db.Model):
     status = db.Column(db.String, default="running", nullable=False)
     batch_id = db.Column(UUID(as_uuid=True), db.ForeignKey("build_batches.id"), nullable=True)
     deployment_run_id = db.Column(UUID(as_uuid=True), db.ForeignKey("deployment_runs.id"), nullable=True)
+    pod_check_id = db.Column(UUID(as_uuid=True), db.ForeignKey("pod_checks.id"), nullable=True)
     # Set instead of enqueueing anything when a step can't even be started
     # (e.g. its group/item selection resolves to nothing, or a build step's
     # builders don't share one Version) — see workflow.worker._fail_step.
@@ -59,4 +60,5 @@ class WorkflowStepRun(db.Model):
     step = db.relationship("WorkflowStep")
     batch = db.relationship("BuildBatch")
     deployment_run = db.relationship("DeploymentRun")
+    pod_check = db.relationship("PodCheck")
     suggested_change_type = db.relationship("ChangeType")

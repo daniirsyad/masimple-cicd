@@ -1,10 +1,8 @@
 import base64
 import json
-import math
 import os
 import subprocess
 import tempfile
-import time
 from typing import Any
 
 import yaml
@@ -15,7 +13,6 @@ from app.services.deployment.helm import (
     helm_session,
     live_status_from_json,
     prepare_chart,
-    rollback_on_failure_flag,
 )
 
 POD_LIST_TIMEOUT_SECONDS = 15
@@ -32,20 +29,14 @@ TEST_CONNECTION_TIMEOUT_SECONDS = 10
 LIVE_STATUS_TIMEOUT_SECONDS = 30
 APPLY_TIMEOUT_SECONDS = 120
 
-# The only three kinds `kubectl rollout status`/`rollout restart` actually
-# understand — same set restart()'s own docstring already calls out.
-ROLLOUT_WAIT_KINDS = {"Deployment", "StatefulSet", "DaemonSet"}
-# Buffer over a rollout wait's own requested timeout so `kubectl rollout
-# status --timeout=Ns`'s graceful timeout always fires (and returns a clean
-# nonzero exit) before this module's own hard-deadline kill would.
-ROLLOUT_STATUS_TIMEOUT_BUFFER_SECONDS = 15
+# The kinds `kubectl rollout restart` understands, and a pod check reads.
+WORKLOAD_KINDS = {"Deployment", "StatefulSet", "DaemonSet"}
 
 # A container `state.waiting.reason` in this set means the workload is never
 # going to recover on its own — the kubelet only sets these after at least
 # one real failed attempt (a failed pull, or a crash-and-restart), so there's
-# no flakiness from reacting on first sight. Seeing one of these means the
-# rollout wait should stop immediately rather than waiting out the full
-# configured timeout.
+# no flakiness from reacting on first sight. A pod check seeing one of these
+# stops waiting for that workload.
 FAIL_FAST_WAITING_REASONS = {
     "CrashLoopBackOff",
     "ImagePullBackOff",
@@ -54,9 +45,33 @@ FAIL_FAST_WAITING_REASONS = {
     "CreateContainerConfigError",
     "CreateContainerError",
 }
-# How often the rollout wait re-checks pod statuses for the reasons above
-# while `kubectl rollout status` is still running.
-ROLLOUT_POLL_INTERVAL_SECONDS = 3
+
+
+def workload_readiness(kind, live_object):
+    """(ready, desired, ok, reason) for one Deployment/StatefulSet/DaemonSet,
+    from its live object (None = not on the cluster). Ready means the
+    controller has seen the latest spec and every wanted pod is updated and
+    ready. A workload scaled to 0 isn't running, so it isn't ok either."""
+    if live_object is None:
+        return 0, 0, False, "not found on the cluster"
+    metadata = live_object.get("metadata") or {}
+    spec = live_object.get("spec") or {}
+    status = live_object.get("status") or {}
+    if kind == "DaemonSet":
+        desired = status.get("desiredNumberScheduled") or 0
+        ready = status.get("numberReady") or 0
+        updated = status.get("updatedNumberScheduled") or 0
+    else:
+        desired = spec.get("replicas", 1)
+        ready = status.get("readyReplicas") or 0
+        updated = status.get("updatedReplicas") or 0
+    if desired == 0:
+        return 0, 0, False, "scaled to 0, nothing running"
+    if (status.get("observedGeneration") or 0) < (metadata.get("generation") or 0):
+        return ready, desired, False, "a change is still rolling out"
+    if ready < desired or updated < desired:
+        return ready, desired, False, f"{ready} of {desired} pods ready"
+    return ready, desired, True, None
 
 
 class KubernetesProvider(DeploymentProvider):
@@ -105,7 +120,7 @@ class KubernetesProvider(DeploymentProvider):
             raise RuntimeError(process.stderr.strip() or "kubectl cluster-info failed.")
         return True
 
-    def apply(self, manifest_yaml, wait_timeout_seconds=None):
+    def apply(self, manifest_yaml):
         try:
             process = self._run_kubectl(["apply", "-f", "-"], input_text=manifest_yaml)
         except (OSError, subprocess.TimeoutExpired) as exc:
@@ -117,12 +132,7 @@ class KubernetesProvider(DeploymentProvider):
                 success=False, log=log, error=f"kubectl apply exited with code {process.returncode}"
             )
 
-        if not wait_timeout_seconds or wait_timeout_seconds <= 0:
-            return DeployResult(success=True, log=log)
-
-        rollout_result = self._wait_for_rollout(manifest_yaml, wait_timeout_seconds)
-        combined_log = log + "\n" + rollout_result.log
-        return DeployResult(success=rollout_result.success, log=combined_log, error=rollout_result.error)
+        return DeployResult(success=True, log=log)
 
     def delete(self, manifest_yaml):
         try:
@@ -140,7 +150,7 @@ class KubernetesProvider(DeploymentProvider):
             )
         return DeployResult(success=True, log=log)
 
-    def restart(self, manifest_yaml, wait_timeout_seconds=None):
+    def restart(self, manifest_yaml):
         """Tears down and reapplies exactly what's already applied — a
         delete() of `manifest_yaml` followed by an apply() of the same
         text, rather than `kubectl rollout restart -f -`. Deliberately not
@@ -153,39 +163,24 @@ class KubernetesProvider(DeploymentProvider):
         real teardown-then-recreate, not a live rolling recycle — there's a
         genuine gap with nothing running in between, unlike a rollout
         restart's zero-downtime pod-by-pod replacement.
-
-        `wait_timeout_seconds` is threaded straight into the apply() half —
-        no separate rollout-wait logic here, restart's readiness wait is
-        just apply's.
         """
         delete_result = self.delete(manifest_yaml)
         if not delete_result.success:
             return delete_result
 
-        apply_result = self.apply(manifest_yaml, wait_timeout_seconds=wait_timeout_seconds)
+        apply_result = self.apply(manifest_yaml)
         combined_log = delete_result.log + "\n" + apply_result.log
         return DeployResult(success=apply_result.success, log=combined_log, error=apply_result.error)
 
     def _rollout_targets(self, manifest_yaml, default_namespace=None):
         """[(kind, name, namespace_or_None, match_labels), ...] for every
         Deployment/StatefulSet/DaemonSet document in `manifest_yaml`, in
-        document order — the three kinds `kubectl rollout status`
-        understands (see restart()'s own docstring for why `rollout
-        restart -f -` isn't used elsewhere either). A manifest with none of
-        these (ConfigMap/Secret/Service/... only) yields an empty list,
-        meaning "nothing to wait on". This only ever runs after a
-        *successful* `kubectl apply` of this exact text (see apply()),
-        which would itself have already rejected unparsable YAML — but a
-        YAMLError is still swallowed defensively rather than raised, since a
-        wait-target scan failing must never turn an already-successful
-        apply into a hard error.
+        document order: the workloads a pod check reads and helm_restart()
+        restarts. Unparsable YAML yields an empty list rather than raising.
 
         `match_labels` is `spec.selector.matchLabels` (a dict), used by
-        `_pod_fail_fast_reason()` to find this target's own pods. An empty
-        dict (selector absent, or expressed only via `matchExpressions`
-        rather than `matchLabels` — out of scope here) means "skip fail-fast
-        detection for this target", never an error — it just falls back to
-        plain timeout-only waiting.
+        `_pod_fail_fast_reason()` to find this target's own pods; empty
+        (absent, or only `matchExpressions`) skips that lookup.
         """
         targets = []
         try:
@@ -193,7 +188,7 @@ class KubernetesProvider(DeploymentProvider):
             for doc in documents:
                 if not isinstance(doc, dict):
                     continue
-                if doc.get("kind") not in ROLLOUT_WAIT_KINDS:
+                if doc.get("kind") not in WORKLOAD_KINDS:
                     continue
                 metadata = doc.get("metadata") or {}
                 name = metadata.get("name")
@@ -212,8 +207,8 @@ class KubernetesProvider(DeploymentProvider):
 
         This is a best-effort supplementary probe: any error running or
         parsing `kubectl get pods` (including a nonzero exit) is treated the
-        same as "nothing found" rather than raised — a flaky check must
-        never itself fail an otherwise-healthy deploy. It's also poll-based
+        same as "nothing found" rather than raised — it only adds a reason
+        to a workload already found not ready. It's also poll-based
         sampling, not a watch, so a container that flaps in and out of a bad
         state between polls can in principle be missed; acceptable, not
         something this needs to solve.
@@ -244,139 +239,6 @@ class KubernetesProvider(DeploymentProvider):
                     return reason, (pod.get("metadata") or {}).get("name")
         return None, None
 
-    @staticmethod
-    def _terminate_process(process):
-        """Same terminate/wait-with-timeout/kill fallback stream_pod_logs()
-        already uses for its own long-lived Popen.
-        """
-        if process.poll() is None:
-            process.terminate()
-            try:
-                process.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                process.wait()
-
-    def _wait_for_rollout(self, manifest_yaml, wait_timeout_seconds, default_namespace=None):
-        """Runs `kubectl rollout status <kind>/<name> [-n <namespace>]
-        --timeout=<remaining>s` for every workload _rollout_targets() finds,
-        sequentially, against ONE SHARED DEADLINE
-        (time.monotonic() + wait_timeout_seconds, set once up front) rather
-        than a fresh wait_timeout_seconds per resource — a manifest bundling
-        several workloads must not let one slow resource multiply the time
-        the global single-flight deploy slot is held for; the configured
-        value is a total budget. Any one resource not becoming ready
-        (including running out of the shared deadline before its own turn)
-        fails the whole result — a workload that never comes up is a real
-        deploy failure, not a partial success.
-
-        While a resource's rollout status is in progress, its pods are also
-        polled (every ROLLOUT_POLL_INTERVAL_SECONDS) for a
-        FAIL_FAST_WAITING_REASONS container state — see
-        _run_rollout_status_poll()/_pod_fail_fast_reason(). Hitting one of
-        those aborts the wait immediately, for this resource *and* every
-        remaining one in this manifest, rather than waiting out the rest of
-        the shared deadline: one workload already in CrashLoopBackOff/
-        ImagePullBackOff/etc. means the deploy has already failed. An
-        ordinary rollout failure/timeout (no fail-fast reason seen) keeps
-        the existing behavior of still attempting every remaining resource.
-        """
-        targets = self._rollout_targets(manifest_yaml, default_namespace=default_namespace)
-        if not targets:
-            return DeployResult(success=True, log="")
-
-        deadline = time.monotonic() + wait_timeout_seconds
-        log_parts = []
-        failed_labels = []
-
-        for kind, name, namespace, match_labels in targets:
-            resource_ref = f"{kind.lower()}/{name}"
-            label = f"{resource_ref} -n {namespace}" if namespace else resource_ref
-
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                log_parts.append(f"Skipped rollout wait for {label}: timeout budget already exhausted.\n")
-                failed_labels.append(label)
-                continue
-
-            log_text, ordinary_failure, fail_fast_detail = self._run_rollout_status_poll(
-                resource_ref, namespace, match_labels, remaining, label
-            )
-            log_parts.append(log_text)
-
-            if fail_fast_detail:
-                failed_labels.append(f"{label} ({fail_fast_detail})")
-                break
-            if ordinary_failure:
-                failed_labels.append(label)
-
-        combined_log = "".join(log_parts)
-        if failed_labels:
-            return DeployResult(
-                success=False,
-                log=combined_log,
-                error=f"Rollout did not become ready within {wait_timeout_seconds}s: {', '.join(failed_labels)}",
-            )
-        return DeployResult(success=True, log=combined_log)
-
-    def _run_rollout_status_poll(self, resource_ref, namespace, match_labels, remaining_seconds, label):
-        """Runs `kubectl rollout status <resource_ref> [-n namespace]
-        --timeout=<remaining_seconds>s` as its own Popen (not the blocking
-        `_run_kubectl`), polling every ROLLOUT_POLL_INTERVAL_SECONDS for
-        either natural completion or a FAIL_FAST_WAITING_REASONS pod state
-        (when `match_labels` is non-empty), and enforcing its own
-        `hard_deadline` kill since Popen has no built-in timeout= like
-        subprocess.run does.
-
-        Returns (log_text, ordinary_failure: bool, fail_fast_detail: str | None).
-        `fail_fast_detail` set means a bad pod state was found; otherwise
-        `ordinary_failure` reflects a nonzero rollout-status exit or a
-        hard-deadline kill (both "waited, never became ready" cases).
-        """
-        args = ["rollout", "status", resource_ref, f"--timeout={math.ceil(remaining_seconds)}s"]
-        if namespace:
-            args += ["-n", namespace]
-
-        # Kept open for the whole poll loop (unlike _run_kubectl, which
-        # closes its tempdir right after a blocking call returns) — closing
-        # it early would delete the kubeconfig out from under a still-running
-        # kubectl process.
-        with tempfile.TemporaryDirectory() as config_dir:
-            config_path = os.path.join(config_dir, "kubeconfig.yaml")
-            with open(config_path, "w") as config_file:
-                config_file.write(self.kubeconfig)
-            env = {**os.environ, "KUBECONFIG": config_path}
-
-            try:
-                process = subprocess.Popen(
-                    [KUBECTL_PATH, *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env
-                )
-            except OSError as exc:
-                return f"{label}: {exc}\n", True, None
-
-            hard_deadline = time.monotonic() + remaining_seconds + ROLLOUT_STATUS_TIMEOUT_BUFFER_SECONDS
-
-            while True:
-                if process.poll() is not None:
-                    stdout, stderr = process.communicate()
-                    return stdout + stderr, process.returncode != 0, None
-
-                if time.monotonic() >= hard_deadline:
-                    self._terminate_process(process)
-                    return (
-                        f"{label}: rollout status did not exit within {math.ceil(remaining_seconds)}s (killed)\n",
-                        True,
-                        None,
-                    )
-
-                if match_labels:
-                    reason, pod_name = self._pod_fail_fast_reason(namespace, match_labels)
-                    if reason:
-                        self._terminate_process(process)
-                        return f"{label}: pod {pod_name} is {reason}\n", False, f"pod {pod_name}: {reason}"
-
-                time.sleep(ROLLOUT_POLL_INTERVAL_SECONDS)
-
     def get_live_status(self, manifest_yaml):
         try:
             process = self._run_kubectl(
@@ -392,12 +254,16 @@ class KubernetesProvider(DeploymentProvider):
             return "missing"
         raise RuntimeError(process.stderr.strip() or "kubectl get failed.")
 
-    def get_live_objects(self, manifest_yaml):
+    def get_live_objects(self, manifest_yaml, namespace=None):
         """The live objects for the resources named in `manifest_yaml` that
-        exist on the cluster (missing ones are just left out). Read-only."""
+        exist on the cluster (missing ones are just left out). Read-only.
+        `namespace` is for documents without one (a Helm release's)."""
+        args = ["get", "-f", "-", "-o", "json", "--ignore-not-found"]
+        if namespace:
+            args += ["-n", namespace]
         try:
             process = self._run_kubectl(
-                ["get", "-f", "-", "-o", "json", "--ignore-not-found"],
+                args,
                 input_text=manifest_yaml, timeout=POD_LIST_TIMEOUT_SECONDS,
             )
         except (OSError, subprocess.TimeoutExpired) as exc:
@@ -419,6 +285,34 @@ class KubernetesProvider(DeploymentProvider):
             parsed, position = decoder.raw_decode(text, position)
             objects.extend(parsed.get("items", []) if parsed.get("kind") == "List" else [parsed])
         return objects
+
+    def check_workloads(self, manifest_yaml, namespace=None):
+        """[{kind, name, namespace, ready, desired, ok, reason, pod_problem}]
+        for every Deployment/StatefulSet/DaemonSet in `manifest_yaml`, read
+        from the cluster. `pod_problem` names a pod stuck in a state it
+        won't leave on its own (CrashLoopBackOff etc.), when one is seen
+        on a workload that isn't ready. Read-only."""
+        targets = self._rollout_targets(manifest_yaml, default_namespace=namespace)
+        if not targets:
+            return []
+        live = {
+            (obj.get("kind"), (obj.get("metadata") or {}).get("name")): obj
+            for obj in self.get_live_objects(manifest_yaml, namespace=namespace)
+        }
+        results = []
+        for kind, name, target_namespace, match_labels in targets:
+            obj = live.get((kind, name))
+            ready, desired, ok, reason = workload_readiness(kind, obj)
+            pod_problem = None
+            if not ok and obj is not None and match_labels:
+                pod_reason, pod_name = self._pod_fail_fast_reason(target_namespace, match_labels)
+                if pod_reason:
+                    pod_problem = f"pod {pod_name} is {pod_reason}"
+            results.append({
+                "kind": kind, "name": name, "namespace": target_namespace,
+                "ready": ready, "desired": desired, "ok": ok, "reason": reason, "pod_problem": pod_problem,
+            })
+        return results
 
     def diff(self, manifest_yaml):
         """What `kubectl apply` of `manifest_yaml` would change: "" when
@@ -893,11 +787,10 @@ class KubernetesProvider(DeploymentProvider):
 
     # --- Helm releases (DeploymentManifest.source_type == "helm") ---
 
-    def helm_upgrade(self, chart, release, namespace, values_yaml, wait_timeout_seconds=None):
-        """`helm upgrade --install`. With a wait, Helm itself waits for the
-        release's resources and rolls back to the previous working revision
-        if they don't come up (--atomic / --rollback-on-failure), instead of
-        leaving the release half-upgraded."""
+    def helm_upgrade(self, chart, release, namespace, values_yaml):
+        """`helm upgrade --install`, without waiting for the pods (a
+        workflow's check step does that), so a release whose pods don't
+        come up stays installed rather than being rolled back."""
         try:
             with helm_session(self.kubeconfig) as (run, home):
                 ref = prepare_chart(run, chart, home)
@@ -911,11 +804,7 @@ class KubernetesProvider(DeploymentProvider):
                 ]
                 if chart.archive is None:  # an uploaded archive is already one exact version
                     args += ["--version", chart.version]
-                timeout = APPLY_TIMEOUT_SECONDS
-                if wait_timeout_seconds and wait_timeout_seconds > 0:
-                    args += ["--wait", f"--timeout={wait_timeout_seconds}s", rollback_on_failure_flag()]
-                    timeout += wait_timeout_seconds
-                process = run(args, timeout=timeout)
+                process = run(args, timeout=APPLY_TIMEOUT_SECONDS)
         except (OSError, subprocess.TimeoutExpired, HelmError) as exc:
             return DeployResult(success=False, log="", error=str(exc))
 
@@ -990,7 +879,22 @@ class KubernetesProvider(DeploymentProvider):
             "values": json.loads(values.stdout or "null") or {},
         }
 
-    def helm_restart(self, release, namespace, wait_timeout_seconds=None):
+    def helm_release_manifest(self, release, namespace):
+        """The release's rendered Kubernetes YAML (`helm get manifest`), or
+        None when there's no such release. Read-only."""
+        try:
+            with helm_session(self.kubeconfig) as (run, _home):
+                process = run(["get", "manifest", release, "--namespace", namespace],
+                              timeout=LIVE_STATUS_TIMEOUT_SECONDS)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise RuntimeError(f"Could not read the Helm release: {exc}") from None
+        if process.returncode == 0:
+            return process.stdout
+        if "not found" in process.stderr.lower():
+            return None
+        raise RuntimeError(process.stderr.strip() or "helm get manifest failed.")
+
+    def helm_restart(self, release, namespace):
         """A rolling restart of the release's Deployments/StatefulSets/
         DaemonSets (no downtime), unlike restart()'s delete+apply — Helm
         keeps owning every resource, nothing is torn down. Config changes
@@ -1020,11 +924,7 @@ class KubernetesProvider(DeploymentProvider):
                 return DeployResult(success=False, log="".join(log_parts),
                                     error=f"kubectl rollout restart {kind.lower()}/{name} failed")
 
-        log = "".join(log_parts)
-        if not wait_timeout_seconds or wait_timeout_seconds <= 0:
-            return DeployResult(success=True, log=log)
-        wait = self._wait_for_rollout(release_manifest, wait_timeout_seconds, default_namespace=namespace)
-        return DeployResult(success=wait.success, log=log + "\n" + wait.log, error=wait.error)
+        return DeployResult(success=True, log="".join(log_parts))
 
     def restart_deployment(self, namespace, name):
         """A true `kubectl rollout restart` against one specific, already-

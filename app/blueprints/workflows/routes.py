@@ -5,7 +5,13 @@ from flask_login import current_user
 from sqlalchemy.orm import joinedload, selectinload
 
 from app.blueprints.workflows import workflows_bp
-from app.blueprints.workflows.forms import ApproveBuildStepForm, BuildStepForm, DeployStepForm, WorkflowForm
+from app.blueprints.workflows.forms import (
+    ApproveBuildStepForm,
+    BuildStepForm,
+    CheckStepForm,
+    DeployStepForm,
+    WorkflowForm,
+)
 from app.extensions import db
 from app.models import (
     Builder,
@@ -314,7 +320,7 @@ def create_workflow():
     return _render_index(create_form=form, open_modal="create-workflow-modal")
 
 
-def _render_view(workflow, edit_form=None, build_form=None, deploy_form=None, open_modal=None):
+def _render_view(workflow, edit_form=None, build_form=None, deploy_form=None, check_form=None, open_modal=None):
     if edit_form is None:
         edit_form = WorkflowForm(obj=workflow)
         edit_form.allowed_role_ids.data = [str(role.id) for role in workflow.allowed_roles]
@@ -331,6 +337,11 @@ def _render_view(workflow, edit_form=None, build_form=None, deploy_form=None, op
         deploy_form = DeployStepForm()
     deploy_form.group_names.choices = _manifest_group_name_choices()
     deploy_form.manifest_ids.choices = _ungrouped_manifest_choices()
+
+    if check_form is None:
+        check_form = CheckStepForm()
+    check_form.group_names.choices = deploy_form.group_names.choices
+    check_form.manifest_ids.choices = deploy_form.manifest_ids.choices
 
     steps = workflow.steps.all()
     step_summaries = {step.id: _step_target_summary(step) for step in steps}
@@ -361,6 +372,7 @@ def _render_view(workflow, edit_form=None, build_form=None, deploy_form=None, op
         edit_form=edit_form,
         build_form=build_form,
         deploy_form=deploy_form,
+        check_form=check_form,
         open_modal=open_modal,
         group_name_suggestions=_group_name_suggestions(),
     )
@@ -590,49 +602,60 @@ def build_step_preview(workflow_id):
     )
 
 
+def _add_manifest_step(workflow, form, step_type):
+    """A deploy or check step: both pick Manifest groups and/or ungrouped Manifests."""
+    form.group_names.choices = _manifest_group_name_choices()
+    form.manifest_ids.choices = _ungrouped_manifest_choices()
+    modal = f"add-{step_type}-step-modal"
+    form_kwarg = {f"{step_type}_form": form}
+
+    if not form.validate_on_submit():
+        return _render_view(workflow, open_modal=modal, **form_kwarg)
+    if not form.group_names.data and not form.manifest_ids.data:
+        flash("Select at least one Manifest group or individual Manifest.", "error")
+        return _render_view(workflow, open_modal=modal, **form_kwarg)
+
+    step = WorkflowStep(
+        workflow_id=workflow.id,
+        order=_next_step_order(workflow.id),
+        step_type=step_type,
+        on_failure=form.on_failure.data,
+        check_wait_seconds=form.wait_seconds.data if step_type == "check" else None,
+    )
+    db.session.add(step)
+    db.session.flush()
+
+    for group_name in form.group_names.data:
+        db.session.add(WorkflowStepGroup(workflow_step_id=step.id, group_name=group_name))
+
+    selected_ids = {uuid.UUID(mid) for mid in form.manifest_ids.data}
+    step.selected_manifests = (
+        DeploymentManifest.query.filter(DeploymentManifest.id.in_(selected_ids)).all() if selected_ids else []
+    )
+
+    db.session.commit()
+
+    log_activity(
+        action="ADD_WORKFLOW_STEP",
+        target_type="workflow",
+        target_id=str(workflow.id),
+        description=f"Added a {step_type} step to workflow '{workflow.name}'",
+    )
+
+    flash(f"{step_type.capitalize()} step added.", "success")
+    return redirect(url_for("workflows.view_workflow", workflow_id=workflow.id))
+
+
 @workflows_bp.route("/<uuid:workflow_id>/steps/deploy", methods=["POST"])
 @permission_required("workflow.manage")
 def add_deploy_step(workflow_id):
-    workflow = Workflow.query.get_or_404(workflow_id)
-    form = DeployStepForm()
-    form.group_names.choices = _manifest_group_name_choices()
-    form.manifest_ids.choices = _ungrouped_manifest_choices()
+    return _add_manifest_step(Workflow.query.get_or_404(workflow_id), DeployStepForm(), "deploy")
 
-    if form.validate_on_submit():
-        if not form.group_names.data and not form.manifest_ids.data:
-            flash("Select at least one Manifest group or individual Manifest.", "error")
-            return _render_view(workflow, deploy_form=form, open_modal="add-deploy-step-modal")
 
-        step = WorkflowStep(
-            workflow_id=workflow.id,
-            order=_next_step_order(workflow.id),
-            step_type="deploy",
-            on_failure=form.on_failure.data,
-        )
-        db.session.add(step)
-        db.session.flush()
-
-        for group_name in form.group_names.data:
-            db.session.add(WorkflowStepGroup(workflow_step_id=step.id, group_name=group_name))
-
-        selected_ids = {uuid.UUID(mid) for mid in form.manifest_ids.data}
-        step.selected_manifests = (
-            DeploymentManifest.query.filter(DeploymentManifest.id.in_(selected_ids)).all() if selected_ids else []
-        )
-
-        db.session.commit()
-
-        log_activity(
-            action="ADD_WORKFLOW_STEP",
-            target_type="workflow",
-            target_id=str(workflow.id),
-            description=f"Added a deploy step to workflow '{workflow.name}'",
-        )
-
-        flash("Deploy step added.", "success")
-        return redirect(url_for("workflows.view_workflow", workflow_id=workflow.id))
-
-    return _render_view(workflow, deploy_form=form, open_modal="add-deploy-step-modal")
+@workflows_bp.route("/<uuid:workflow_id>/steps/check", methods=["POST"])
+@permission_required("workflow.manage")
+def add_check_step(workflow_id):
+    return _add_manifest_step(Workflow.query.get_or_404(workflow_id), CheckStepForm(), "check")
 
 
 @workflows_bp.route("/<uuid:workflow_id>/steps/<uuid:step_id>/delete", methods=["POST"])
@@ -806,6 +829,13 @@ def _step_run_links(step_run):
     return None
 
 
+def _pod_check_results(step_run):
+    """A check step's per-server results, shown on the run page."""
+    if step_run.pod_check is None:
+        return []
+    return [result.public() for result in step_run.pod_check.results]
+
+
 def _approve_step_run_prefix(step_run_id):
     return f"approve-{step_run_id}-"
 
@@ -847,6 +877,7 @@ def view_run(run_id):
 
     step_runs = run.step_runs.all()
     step_links = {step_run.id: _step_run_links(step_run) for step_run in step_runs}
+    check_results = {step_run.id: _pod_check_results(step_run) for step_run in step_runs}
     review_forms = {
         step_run.id: _review_form_for(step_run) for step_run in step_runs if step_run.status == "awaiting_review"
     }
@@ -862,6 +893,7 @@ def view_run(run_id):
         run=run,
         step_runs=step_runs,
         step_links=step_links,
+        check_results=check_results,
         review_forms=review_forms,
         sequence_runs=sequence_runs,
     )
@@ -886,6 +918,7 @@ def run_status(run_id):
                     "status": step_run.status,
                     "error": step_run.error,
                     "link": _step_run_links(step_run),
+                    "check_results": _pod_check_results(step_run),
                 }
                 for step_run in step_runs
             ],

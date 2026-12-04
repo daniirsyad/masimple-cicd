@@ -20,7 +20,6 @@ from app.models import Menu
 # `.sidebar-icon` CSS already forces fill/stroke to currentColor for dark
 # mode, so no explicit fill="currentColor" is needed on the paths themselves.
 _FILE_TEXT_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><title>file-text</title><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>'
-_CODE_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><title>code</title><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>'
 _WORKFLOW_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><title>workflow</title><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>'
 
 # The rest of the tree shipped with icon=None (blank sidebar icon) until this
@@ -108,7 +107,6 @@ _LABEL_ICONS = {
     "Deployment Servers": _SERVER_ICON,
     "Deployment Manifests": _FILE_CODE_ICON,
     "Helm Charts": _PACKAGE_ICON,
-    "YAML Generator": _CODE_ICON,
     "Deployment Runs": _PLAY_ICON,
     "Workflows": _WORKFLOW_ICON,
     "System": _SETTINGS_ICON,
@@ -341,7 +339,7 @@ def run():
             show_in_navbar=False,
             show_in_sidebar=True,
         )
-        # Added after YAML Generator/Runs were seeded at 2/3; order 4 avoids a
+        # Added after Runs was seeded at 3; order 4 avoids a
         # same-parent tie on existing installs (Menus can move it).
         get_or_create(
             "Helm Charts",
@@ -357,18 +355,6 @@ def run():
         # per-row links on Deployment Servers, see
         # migrate_remove_deployment_pods_menu below.
 
-        # Sits next to the Manifests it feeds ("Save as Manifest" hands off
-        # into the Deployment Manifest create flow), ahead of Runs.
-        get_or_create(
-            "YAML Generator",
-            parent_id=deployment.id,
-            url="/yaml-generator",
-            permission_code="yaml_generator.view",
-            order=2,
-            icon=_CODE_ICON,
-            show_in_navbar=False,
-            show_in_sidebar=True,
-        )
         get_or_create(
             "Deployment Runs",
             parent_id=deployment.id,

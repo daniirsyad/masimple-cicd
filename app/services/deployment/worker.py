@@ -460,10 +460,7 @@ def _run_deployment(app, execution_id):
                     f"'{source.helm_namespace}') on server '{server.name}'...\n"
                 )
                 flush_log()
-                result = provider_for_server(server).helm_restart(
-                    source.helm_release_name, source.helm_namespace,
-                    wait_timeout_seconds=manifest.wait_for_ready_timeout_seconds,
-                )
+                result = provider_for_server(server).helm_restart(source.helm_release_name, source.helm_namespace)
             elif run_action == "restart":
                 # Re-resolve from scratch, same as a "deploy" — a restart
                 # should pick up whatever the manifest's current template/
@@ -482,9 +479,7 @@ def _run_deployment(app, execution_id):
 
                 log_lines.append(f"Restarting '{manifest.name}' on server '{server.name}'...\n")
                 flush_log()
-                result = provider_for_server(server).restart(
-                    rendered_yaml, wait_timeout_seconds=manifest.wait_for_ready_timeout_seconds
-                )
+                result = provider_for_server(server).restart(rendered_yaml)
             else:
                 # Resolve placeholders before ever building a provider — an
                 # unresolvable {{SYS:VERSION[:key]}} is a manifest-authoring
@@ -511,15 +506,12 @@ def _run_deployment(app, execution_id):
                     )
                     flush_log()
                     result = provider_for_server(server).helm_upgrade(
-                        chart, manifest.helm_release_name, manifest.helm_namespace, rendered_yaml,
-                        wait_timeout_seconds=manifest.wait_for_ready_timeout_seconds,
+                        chart, manifest.helm_release_name, manifest.helm_namespace, rendered_yaml
                     )
                 else:
                     log_lines.append(f"Applying to server '{server.name}'...\n")
                     flush_log()
-                    result = provider_for_server(server).apply(
-                        rendered_yaml, wait_timeout_seconds=manifest.wait_for_ready_timeout_seconds
-                    )
+                    result = provider_for_server(server).apply(rendered_yaml)
 
             log_lines.append(result.log or "")
 

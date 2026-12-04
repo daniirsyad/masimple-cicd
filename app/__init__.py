@@ -237,8 +237,8 @@ def create_app(config_name=None):
     from app.blueprints.users import users_bp
     from app.blueprints.versions import versions_bp
     from app.blueprints.workflows import workflows_bp
-    from app.blueprints.yaml_generator import yaml_generator_bp
     from app.services.build.worker import start_worker
+    from app.services.deployment.pod_check import start_worker as start_pod_check_worker
     from app.services.deployment.worker import start_status_poller as start_deployment_status_poller
     from app.services.deployment.worker import start_worker as start_deployment_worker
     from app.services.discord.worker import start_worker as start_discord_worker
@@ -270,7 +270,6 @@ def create_app(config_name=None):
     app.register_blueprint(deployment_runs_bp, url_prefix="/deployment-runs")
     app.register_blueprint(deployment_pods_bp, url_prefix="/deployment-pods")
     app.register_blueprint(workflows_bp, url_prefix="/workflows")
-    app.register_blueprint(yaml_generator_bp, url_prefix="/yaml-generator")
 
     # RUN_WORKERS=0 on the web process when worker.py runs them in a process
     # of their own (docker-compose `worker` service, k8s `worker` container),
@@ -279,6 +278,7 @@ def create_app(config_name=None):
         start_worker(app)
         start_deployment_worker(app)
         start_deployment_status_poller(app)
+        start_pod_check_worker(app)
         start_workflow_worker(app)
         start_telegram_worker(app)
         start_discord_worker(app)

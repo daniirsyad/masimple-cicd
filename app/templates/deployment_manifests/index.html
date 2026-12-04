@@ -63,6 +63,7 @@ MASIMPLE CICD{% endblock %}
 {% set show_restart = can_stop and current_user.has_permission("deployment.restart") %}
 {% set show_stop = can_stop and current_user.has_permission("deployment.stop") %}
 {% set show_detect = can_deploy and current_user.has_permission("deployment.deploy") %}
+{% set show_check = can_stop and current_user.has_permission("deployment.check") %}
 {% set rail = 'entry-rail-warning' if not manifest.target_servers or manifest.needs_chart else ('entry-rail-success' if can_stop else '') %}
 <tr
   class="manifest-row entry-row {{ rail }}"
@@ -151,8 +152,15 @@ MASIMPLE CICD{% endblock %}
       >
         {{ 'Edit' if can_manage else 'View' }}
       </button>
-      {% if show_restart or show_stop or show_detect or can_manage %}
+      {% if show_restart or show_stop or show_detect or show_check or can_manage %}
       {% call more_menu(manifest.name) %}
+      {% if show_check %}
+      <li>
+        <button type="button" class="check-one-btn" data-manifest-id="{{ manifest.id }}" data-manifest-name="{{ manifest.name }}">
+          Check pods
+        </button>
+      </li>
+      {% endif %}
       {% if show_detect %}
       <li>
         <button type="button" class="detect-one-btn" data-manifest-id="{{ manifest.id }}" data-manifest-name="{{ manifest.name }}">
@@ -221,6 +229,9 @@ MASIMPLE CICD{% endblock %}
         {% endif %}
         {% if group.has_update and current_user.has_permission("deployment.update") %}
         <button type="button" class="update-group-btn btn btn-info btn-sm">Update Group</button>
+        {% endif %}
+        {% if group.can_stop and current_user.has_permission("deployment.check") %}
+        <button type="button" class="check-group-btn btn btn-ghost btn-sm" title="Check whether these apps' pods are running">Check pods</button>
         {% endif %}
         {% if group.can_restart and current_user.has_permission("deployment.restart") %}
         <button type="button" class="restart-group-btn btn btn-sm">Restart Group</button>
@@ -456,19 +467,6 @@ MASIMPLE CICD{% endblock %}
   </p>
 </div>
 
-<div>
-  {{ form.wait_for_ready_timeout_seconds.label(class="label text-sm") }}
-  {{ form.wait_for_ready_timeout_seconds(class="input input-bordered input-sm w-32", min="0", max="1800") }}
-  {% for error in form.wait_for_ready_timeout_seconds.errors %}
-  <p class="text-error text-sm">{{ error }}</p>
-  {% endfor %}
-  <p class="mt-1 text-xs text-base-content/60">
-    After a successful apply, Deploy/Update/Restart will wait up to this long for this manifest's Deployment/
-    StatefulSet/DaemonSet resources to report Ready before counting as success (0 skips the wait). This holds the
-    app's single deploy slot for the whole wait, so every other queued deploy is blocked until it finishes or
-    times out.
-  </p>
-</div>
 
 <div class="relative">
   {{ form.group_name.label(class="label text-sm") }}
@@ -637,6 +635,8 @@ MASIMPLE CICD{% endblock %}
 </dialog>
 {% endif %}
 
+{% include "partials/_pod_check_dialog.html" %}
+
 <dialog id="stop-trigger-modal" class="modal">
   <div class="modal-box w-11/12 max-w-lg">
     <h3 class="text-lg font-bold">Stop Selected</h3>
@@ -706,6 +706,7 @@ MASIMPLE CICD{% endblock %}
 
 {% include "partials/_yaml_editor_scripts.html" %}
 <script src="{{ url_for('static', filename='vendor/sortablejs/Sortable.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/pod-check.js') }}"></script>
 <script src="{{ url_for('static', filename='js/deployment_manifests.js') }}"></script>
 <script src="{{ url_for('static', filename='js/list-search.js') }}"></script>
 {% endblock %}

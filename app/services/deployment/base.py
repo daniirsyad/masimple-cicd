@@ -29,19 +29,16 @@ class DeploymentProvider(ABC):
         """
 
     @abstractmethod
-    def apply(self, manifest_yaml, wait_timeout_seconds=None):
+    def apply(self, manifest_yaml):
         """Apply `manifest_yaml` (already placeholder-resolved, see
         app/services/deployment/resolver.py) to this target. Returns a
         DeployResult — never raises for an ordinary apply failure, only for
         a truly unexpected error the caller (the worker) should still catch.
 
-        If `wait_timeout_seconds` is a positive number and this provider
-        has a readiness concept (KubernetesProvider), apply() blocks after
-        a successful apply, polling until every workload resource in
-        `manifest_yaml` reports Ready or the timeout elapses — a timeout
-        counts as a failed DeployResult, not a raised exception. None or
-        <= 0 skips the wait entirely. A provider with no readiness concept
-        (CustomAPIProvider) accepts and silently ignores this argument.
+        Success means the target accepted it, not that its pods are running:
+        a deploy never waits for that (a workflow's check step does, see
+        app/services/deployment/pod_check.py), so the system-wide one-at-a-
+        time deploy slot is never held while pods start.
         """
 
     @abstractmethod
@@ -66,7 +63,7 @@ class DeploymentProvider(ABC):
         """
 
     @abstractmethod
-    def restart(self, manifest_yaml, wait_timeout_seconds=None):
+    def restart(self, manifest_yaml):
         """Restart whatever's currently running from `manifest_yaml` — tears
         it down and reapplies it (delete then apply of the same rendered
         YAML) without changing the applied image or config (see
@@ -75,15 +72,13 @@ class DeploymentProvider(ABC):
         between the delete and the apply. `manifest_yaml` is the exact
         rendered YAML that was actually applied, same as delete(). Same
         DeployResult contract as apply()/delete(); raise NotImplementedError
-        if this provider type has no equivalent operation. Same
-        `wait_timeout_seconds` contract as apply() — restart's own re-apply
-        half waits the same way.
+        if this provider type has no equivalent operation.
         """
 
     # Helm releases. Only KubernetesProvider can run helm (it needs a
     # kubeconfig); the manifest form only lets Helm manifests target "kube"
     # servers, and this is the backstop if one slips through.
-    def helm_upgrade(self, chart, release, namespace, values_yaml, wait_timeout_seconds=None):
+    def helm_upgrade(self, chart, release, namespace, values_yaml):
         raise NotImplementedError("Helm charts can only be deployed to a Kubernetes (kubeconfig) server.")
 
     def helm_uninstall(self, release, namespace):
@@ -92,12 +87,12 @@ class DeploymentProvider(ABC):
     def helm_live_status(self, release, namespace):
         raise NotImplementedError("Helm charts can only be deployed to a Kubernetes (kubeconfig) server.")
 
-    def helm_restart(self, release, namespace, wait_timeout_seconds=None):
+    def helm_restart(self, release, namespace):
         raise NotImplementedError("Helm charts can only be deployed to a Kubernetes (kubeconfig) server.")
 
     # Read-only lookups for "Detect on servers" (app/services/deployment/detect.py).
     # Only a cluster can say what's running; a custom agent can't.
-    def get_live_objects(self, manifest_yaml):
+    def get_live_objects(self, manifest_yaml, namespace=None):
         raise NotImplementedError("Only Kubernetes (kubeconfig) servers can report what's running.")
 
     def diff(self, manifest_yaml):
@@ -105,3 +100,10 @@ class DeploymentProvider(ABC):
 
     def helm_release_info(self, release, namespace):
         raise NotImplementedError("Only Kubernetes (kubeconfig) servers can report what's running.")
+
+    # Pod checks (app/services/deployment/pod_check.py). Read-only.
+    def check_workloads(self, manifest_yaml, namespace=None):
+        raise NotImplementedError("Pods can only be checked on a Kubernetes (kubeconfig) server.")
+
+    def helm_release_manifest(self, release, namespace):
+        raise NotImplementedError("Pods can only be checked on a Kubernetes (kubeconfig) server.")

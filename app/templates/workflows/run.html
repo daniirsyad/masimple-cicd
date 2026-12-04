@@ -88,6 +88,8 @@
             <td>
               {% if step_run.step_type == "build" %}
               <span class="badge badge-primary badge-sm">Build</span>
+              {% elif step_run.step_type == "check" %}
+              <span class="badge badge-secondary badge-sm">Check</span>
               {% else %}
               <span class="badge badge-info badge-sm">Deploy</span>
               {% endif %}
@@ -104,6 +106,12 @@
               {% endif %} {% set link = step_links.get(step_run.id) %} {% if link %}
               <a class="link link-primary" href="{{ link.url }}">{{ link.label }}</a>
               {% endif %}
+              {% for result in check_results.get(step_run.id, []) %}
+              <div class="flex items-baseline gap-1.5">
+                <span class="status-dot shrink-0 {{ {'success': 'status-dot-success', 'failed': 'status-dot-error'}.get(result.status, '') }}"></span>
+                <span>{{ result.manifest }} on {{ result.server }}: {{ result.message or 'Checking...' }}</span>
+              </div>
+              {% endfor %}
             </td>
           </tr>
           {% endfor %}

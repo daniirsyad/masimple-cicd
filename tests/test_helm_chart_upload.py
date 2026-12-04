@@ -259,7 +259,6 @@ def test_deploy_passes_the_uploaded_archive_to_helm(app, server_id, monkeypatch)
 def test_provider_installs_from_the_archive_file_without_version_flag(monkeypatch):
     import subprocess
 
-    from app.services.deployment import kubernetes_provider
 
     calls = []
 
@@ -270,7 +269,6 @@ def test_provider_installs_from_the_archive_file_without_version_flag(monkeypatc
         return subprocess.CompletedProcess(args=args, returncode=0, stdout="ok", stderr="")
 
     monkeypatch.setattr(subprocess, "run", _fake_run)
-    monkeypatch.setattr(kubernetes_provider, "rollback_on_failure_flag", lambda: "--atomic")
     chart = HelmChart(repo="", name="web", version="1.0.0", archive=b"tgz-bytes")
     result = KubernetesProvider("kubeconfig").helm_upgrade(chart, "web", "apps", "")
 

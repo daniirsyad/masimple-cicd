@@ -312,8 +312,7 @@ onPageReady(() => {
   });
 
   // --- Raw YAML editors (Ingress create/edit "YAML" mode textareas) — same
-  // CodeMirror wiring as deployment_manifests.js/deployment_servers.js/
-  // yaml_generator.js. A no-op if this page didn't include CodeMirror
+  // CodeMirror wiring as deployment_manifests.js/deployment_servers.js. A no-op if this page didn't include CodeMirror
   // (window.YamlEditor undefined) or has no such textarea. ---
   if (window.YamlEditor) {
     document.querySelectorAll(".yaml-content-input").forEach((textarea) => {

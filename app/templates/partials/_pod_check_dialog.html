@@ -1,0 +1,21 @@
+{# "Check pods" dialog, driven by js/pod-check.js. Include it with that script. #}
+{% if current_user.has_permission("deployment.check") %}
+<dialog
+  id="pod-check-modal"
+  class="modal"
+  data-start-url="{{ url_for('deployment_manifests.start_pod_check') }}"
+  data-csrf="{{ csrf_token() }}"
+>
+  <div class="modal-box w-11/12 max-w-2xl">
+    <h3 class="text-lg font-bold">Check pods</h3>
+    <p class="mt-1 text-sm text-base-content/60">
+      Whether each app's pods are running and ready on its servers, read from what is deployed there. Changes nothing.
+    </p>
+    <div id="pod-check-content" class="mt-4 flex flex-col gap-3 text-sm"></div>
+    <div class="modal-action">
+      <button type="button" class="btn btn-sm" onclick="this.closest('dialog').close()">Close</button>
+    </div>
+  </div>
+  <form method="dialog" class="modal-backdrop"><button>close</button></form>
+</dialog>
+{% endif %}

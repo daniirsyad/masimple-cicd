@@ -1,10 +1,9 @@
 // Shared CodeMirror YAML-editor init, used by every YAML editor
-// (deployment_manifests.js, deployment_servers.js, deployment_pods.js,
-// yaml_generator.js); load it with partials/_yaml_editor_scripts.html — extracted out of two
+// (deployment_manifests.js, deployment_servers.js, deployment_pods.js);
+// load it with partials/_yaml_editor_scripts.html — extracted out of two
 // independently duplicated per-page copies to fix a cursor-position bug
 // that existed in both (see initYamlEditor's lineWrapping comment and
-// refreshAfterVisible below) and to give the YAML generator page's preview
-// pane the same fix for free instead of becoming a third divergent copy.
+// refreshAfterVisible below).
 //
 // No bundler in this project (plain <script> tags) — exposed as a
 // window.YamlEditor namespace, same convention as vendored CodeMirror/

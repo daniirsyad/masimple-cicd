@@ -27,8 +27,61 @@ Then ask me what to work on next rather than assuming.
 
 ## Current state
 
-- **1324 tests passing** (as of the last full run).
-- **This session's work, part 30**: log retention, a tabbed configuration
+- **1304 tests passing** (as of the last full run).
+- **This session's work, part 33**: deploys no longer wait for pods
+  (asked: "I want to make this feature is on the check step only"):
+  1. Deploy/Update/Restart only apply: removed `wait_timeout_seconds` from
+     `apply`/`restart`/`helm_upgrade`/`helm_restart`, deleted
+     `_wait_for_rollout`/`_run_rollout_status_poll`/`_terminate_process`
+     and `helm.rollback_on_failure_flag()` (no `--wait`, so no Helm
+     rollback). Migration `427f87ac40a5` drops
+     `deployment_manifests.wait_for_ready_timeout_seconds`; the form field
+     is gone. Reason: the wait held the one-at-a-time deploy slot.
+  2. Readiness is only checked by pod checks. "Check pods" also on a
+     deploy/restart run's page (`_checkable_manifest_ids`); the dialog and
+     its JS moved to `partials/_pod_check_dialog.html` + `js/pod-check.js`.
+  3. Telegram/Discord "deploy/restart finished" pushes end with
+     `bot_shared.PODS_NOT_CHECKED_NOTE`.
+  4. `test_kubernetes_provider_wait_for_ready.py` became
+     `test_kubernetes_provider_pods.py` (fail-fast reason, live-status
+     limit, apply/restart don't wait); wait tests removed elsewhere.
+- **Prior session's work, part 32**: pod checks (asked: "a feature to check
+  if the pods already running or not ... not included in deployment, but
+  additional and possible to add to the workflows item"):
+  1. `PodCheck`/`PodCheckResult` (migration `4978b6143017`), deliberately
+     not a `DeploymentRun`. `app/services/deployment/pod_check.py`:
+     `enqueue_pod_check()`, `check_pair()`, `run_pod_check()` (optional
+     wait, re-reads every 5 s, a crash-looping pod ends the wait), its own
+     worker thread (`start_worker`, up to 4 checks at once, stale running
+     checks failed after wait + 10 min).
+  2. `KubernetesProvider.check_workloads()` + `workload_readiness()` (pure,
+     unit-tested) + `helm_release_manifest()`; `get_live_objects()` takes an
+     optional namespace (Helm release YAML has none).
+  3. Deployment Manifests: "Check pods" in a deployed row's ⋯ menu and on
+     groups with something running; a dialog polls
+     `/deployment-manifests/pod-checks/<id>`. New permission
+     `deployment.check` (seeded; Super Admin gets it on restart).
+  4. Workflows: `step_type="check"` with `check_wait_seconds` (once / 1 /
+     5 / 10 min), "+ Add Check Step" (deploy and check share
+     `_add_manifest_step` and the `manifest_step_modal` macro); the
+     orchestrator follows `WorkflowStepRun.pod_check_id`; the run page lists
+     each server's result.
+  5. Deletes: manifest/server null `PodCheckResult` links (names kept);
+     user delete nulls `PodCheck.triggered_by`.
+  6. Not checked in a browser against a real cluster (no credentials/
+     cluster here); 21 tests in `tests/test_pod_checks.py`.
+- **Earlier session's work, part 31**: removed the YAML Generator (asked:
+  "remove yaml generator"):
+  1. Deleted the `yaml_generator` blueprint, its template, `yaml_generator.js`,
+     the Deployment/Service/ConfigMap/Secret builders and their tests, and
+     the Deployment Manifests "Save as Manifest" session prefill.
+  2. Kept `app/services/yaml_generator/{ingress,network_policy,render}.py`:
+     the cluster pages' Ingress/Network Policy Form mode builds YAML with
+     them (tests for those stay in `tests/test_yaml_generator.py`).
+  3. Migration `e115e4d7efdb` deletes the `/yaml-generator` menu row and
+     the `yaml_generator.view` permission (with its role grants);
+     `seed_menu.py`/`seed_admin.py` no longer create them.
+- **Earlier session's work, part 30**: log retention, a tabbed configuration
   page, AI Settings folded into it (asked: "add retention period for log and
   make it configurable. make config page is grouping using tab. and make AI
   setting is single page in configuration page"):
@@ -56,7 +109,7 @@ Then ask me what to work on next rather than assuming.
      sidebar link now (the Configuration menu is `system.manage`).
   4. Checked in headless Chromium through the sidebar (htmx navigation):
      tab switching, a save across two tabs, the AI tab.
-- **Prior session's work, part 29**: workflow groups and "run in order"
+- **Earlier session's work, part 29**: workflow groups and "run in order"
   (asked: "tick by order then click run these only single time, so user no
   need to wait the workflow to run another workflow" and "workflow
   grouping"; designed first on a canvas):

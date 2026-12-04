@@ -2,7 +2,7 @@ import json
 import uuid
 
 import yaml
-from flask import abort, flash, jsonify, redirect, render_template, request, session, url_for
+from flask import abort, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user
 from markupsafe import Markup
 from sqlalchemy.orm import joinedload, selectinload
@@ -18,6 +18,8 @@ from app.models import (
     DeploymentServer,
     HelmChartUpload,
     ImageBuild,
+    PodCheck,
+    PodCheckResult,
     User,
 )
 from app.models.workflow_step import workflow_step_manifests
@@ -37,6 +39,7 @@ from app.services.deployment.helm import (
 )
 from app.services.deployment.helpers import KUBE_CONNECTION_TYPE
 from app.services.deployment.image_slots import apply_image_slots, find_image_slots
+from app.services.deployment.pod_check import enqueue_pod_check
 from app.services.deployment.resolver import UnresolvedPlaceholderError, find_placeholder_keys, resolve_manifest
 from app.services.deployment.worker import (
     current_deployments_for,
@@ -532,19 +535,7 @@ def _render_index(create_form=None, open_modal=None, invalid_edit=None):
 @deployment_manifests_bp.route("/")
 @permission_required("deployment_manifest.view")
 def index():
-    # One-shot hand-off from /yaml-generator's "Save as Manifest" action —
-    # session.pop() means a page reload afterward won't re-prefill, and it
-    # only ever activates when both the session key AND ?open=create are
-    # present, so a normal index() call is unaffected. Only name/
-    # yaml_content are prefilled; server_ids/allowed_user_ids are left for
-    # the user to fill in on this same, otherwise-unmodified create form.
-    prefill = session.pop("yaml_generator_prefill", None)
-    create_form = None
-    open_modal = None
-    if prefill and request.args.get("open") == "create":
-        create_form = DeploymentManifestForm(prefix=CREATE_PREFIX, data=prefill)
-        open_modal = "create-manifest-modal"
-    return _render_index(create_form=create_form, open_modal=open_modal)
+    return _render_index()
 
 
 @deployment_manifests_bp.route("/api/placeholder-keys", methods=["POST"])
@@ -643,7 +634,6 @@ def create_manifest():
             name=form.name.data,
             yaml_content=form.yaml_content.data or "",
             group_name=(form.group_name.data or "").strip() or None,
-            wait_for_ready_timeout_seconds=form.wait_for_ready_timeout_seconds.data,
         )
         _apply_target_servers(manifest, form)
         _apply_allowed_users(manifest, form)
@@ -679,7 +669,6 @@ def edit_manifest(manifest_id):
         manifest.name = form.name.data
         manifest.yaml_content = form.yaml_content.data or ""
         manifest.group_name = (form.group_name.data or "").strip() or None
-        manifest.wait_for_ready_timeout_seconds = form.wait_for_ready_timeout_seconds.data
         _apply_target_servers(manifest, form)
         _apply_allowed_users(manifest, form)
         _apply_helm_fields(manifest, form)
@@ -760,6 +749,8 @@ def delete_manifest(manifest_id):
     DeploymentExecution.query.filter_by(manifest_id=manifest.id).update(
         {"manifest_id": None, "manifest_name": name}, synchronize_session=False
     )
+    # Pod checks keep their saved name; a queued one reports it deleted.
+    PodCheckResult.query.filter_by(manifest_id=manifest.id).update({"manifest_id": None}, synchronize_session=False)
 
     manifest_id_str = str(manifest.id)
     db.session.delete(manifest)
@@ -1052,6 +1043,38 @@ def detect_preview():
         for manifest in manifests
     ]
     return jsonify({"results": results})
+
+
+@deployment_manifests_bp.route("/pod-checks", methods=["POST"])
+@permission_required("deployment.check")
+def start_pod_check():
+    """Queues a read-only check that each selected manifest's pods are
+    running on its servers; the page polls pod_check_status for the result."""
+    manifests = _load_manifests_from_form()
+    if not manifests:
+        return jsonify({"ok": False, "error": "Pick at least one manifest."}), 400
+    _enforce_trigger_access(manifests)
+    check = enqueue_pod_check(manifests, current_user.id)
+    log_activity(
+        action="CHECK_PODS",
+        target_type="pod_check",
+        target_id=str(check.id),
+        description=f"Checked pods of: {', '.join(manifest.name for manifest in manifests)}",
+    )
+    return jsonify({"ok": True, "status_url": url_for("deployment_manifests.pod_check_status", check_id=check.id)})
+
+
+@deployment_manifests_bp.route("/pod-checks/<uuid:check_id>")
+@permission_required("deployment.check")
+def pod_check_status(check_id):
+    check = PodCheck.query.get_or_404(check_id)
+    return jsonify(
+        {
+            "status": check.status,
+            "error": check.error,
+            "results": [result.public() for result in check.results],
+        }
+    )
 
 
 @deployment_manifests_bp.route("/detect", methods=["POST"])

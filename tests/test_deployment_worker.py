@@ -286,32 +286,6 @@ class TestRunDeployment:
             assert execution.status == "failed"
             assert "apply rejected" in execution.log
 
-    def test_apply_is_called_with_the_manifests_wait_for_ready_timeout_seconds(self, app, monkeypatch):
-        captured = {}
-
-        def _fake_apply(self, yaml, wait_timeout_seconds=None):
-            captured["wait_timeout_seconds"] = wait_timeout_seconds
-            return DeployResult(success=True, log="applied ok")
-
-        monkeypatch.setattr(KubernetesProvider, "apply", _fake_apply)
-        entities = _make_entities(app)
-        with app.app_context():
-            manifest = DeploymentManifest.query.get(entities["manifest_id"])
-            manifest.wait_for_ready_timeout_seconds = 45
-            db.session.commit()
-            run, _count = enqueue_deployment_run(manifests=[manifest], triggered_by=None)
-            execution_id = DeploymentExecution.query.filter_by(run_id=run.id).first().id
-
-        _run_deployment(app, execution_id)
-
-        assert captured["wait_timeout_seconds"] == 45
-
-    def test_manifest_created_without_explicit_timeout_defaults_to_300(self, app):
-        entities = _make_entities(app)
-        with app.app_context():
-            manifest = DeploymentManifest.query.get(entities["manifest_id"])
-            assert manifest.wait_for_ready_timeout_seconds == 300
-
     def test_unresolvable_placeholder_marks_execution_failed_without_raising(self, app):
         with app.app_context():
             server = DeploymentServer(name="srv", connection_type="kube")
@@ -718,34 +692,6 @@ class TestRestartAction:
             assert restart_execution.resolved_version_string == "default=u/app:DEV.0.0.1.x"
             assert is_currently_deployed(manifest_id, server_id) is True
             assert get_current_deployment(manifest_id, server_id).id == restart_execution.id
-
-    def test_restart_is_called_with_the_manifests_wait_for_ready_timeout_seconds(self, app, monkeypatch):
-        captured = {}
-
-        def _fake_restart(self, yaml, wait_timeout_seconds=None):
-            captured["wait_timeout_seconds"] = wait_timeout_seconds
-            return DeployResult(success=True, log="restarted ok")
-
-        monkeypatch.setattr(KubernetesProvider, "restart", _fake_restart)
-        entities = _make_entities(app)
-        with app.app_context():
-            manifest_id = entities["manifest_id"]
-            manifest = DeploymentManifest.query.get(manifest_id)
-            manifest.wait_for_ready_timeout_seconds = 45
-            db.session.commit()
-
-            deploy_run, _count = enqueue_deployment_run(manifests=[manifest], triggered_by=None)
-            deploy_execution = DeploymentExecution.query.filter_by(run_id=deploy_run.id).first()
-            deploy_execution.status = "success"
-            deploy_execution.rendered_yaml = "image: u/app:DEV.0.0.1.x"
-            db.session.commit()
-
-            restart_run, _count = enqueue_deployment_run(manifests=[manifest], triggered_by=None, action="restart")
-            restart_execution_id = DeploymentExecution.query.filter_by(run_id=restart_run.id).first().id
-
-        _run_deployment(app, restart_execution_id)
-
-        assert captured["wait_timeout_seconds"] == 45
 
     def test_restart_reresolves_instead_of_replaying_stale_content(self, app, monkeypatch):
         """A restart must re-render the manifest fresh (e.g. picking up an

@@ -23,7 +23,7 @@ workflow_step_manifests = db.Table(
     db.Column("manifest_id", UUID(as_uuid=True), db.ForeignKey("deployment_manifests.id"), primary_key=True),
 )
 
-STEP_TYPES = ("build", "deploy")
+STEP_TYPES = ("build", "deploy", "check")
 ON_FAILURE_OPTIONS = ("stop", "continue")
 
 
@@ -72,6 +72,8 @@ class WorkflowStep(db.Model):
     # followed everywhere else AI output touches this app (see
     # app/services/ai/build_prefill.py's own docstring).
     require_review_before_build = db.Column(db.Boolean, default=True, nullable=False)
+    # Only for step_type="check": how long to wait for pods to become ready.
+    check_wait_seconds = db.Column(db.Integer, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 

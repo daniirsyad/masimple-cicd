@@ -49,6 +49,13 @@ workflow.name }} - Workflows - MASIMPLE CICD{% endblock %} {% block content %}
         >
           + Add Deploy Step
         </button>
+        <button
+          type="button"
+          class="btn btn-sm btn-secondary"
+          onclick="document.getElementById('add-check-step-modal').showModal()"
+        >
+          + Add Check Step
+        </button>
       </div>
       {% endif %}
     </div>
@@ -72,7 +79,7 @@ workflow.name }} - Workflows - MASIMPLE CICD{% endblock %} {% block content %}
             </td>
             <td class="min-w-0">
               <div class="text-[0.9375rem]">
-                <span class="font-semibold">{{ "Build" if step.step_type == "build" else "Deploy" }}</span>
+                <span class="font-semibold">{{ {"build": "Build", "deploy": "Deploy", "check": "Check pods of"}.get(step.step_type, step.step_type) }}</span>
                 {% if targets %}{{ targets|join(", ") }}{% else %}<span class="text-warning">nothing right now: its groups and picks are all empty or archived</span>{% endif %}
               </div>
               <div class="mt-0.5 text-xs text-base-content/60">
@@ -82,6 +89,9 @@ workflow.name }} - Workflows - MASIMPLE CICD{% endblock %} {% block content %}
                 {% else %}
                 {{ (step.bump_type or '')|capitalize }} bump{{ ', ' ~ step.change_type.name if step.change_type else '' }}{{ ', object "' ~ step.object ~ '"' if step.object else '' }}.
                 {% endif %}
+                {% endif %}
+                {% if step.step_type == "check" %}
+                {{ "Checks once." if not step.check_wait_seconds else "Waits up to " ~ (step.check_wait_seconds // 60) ~ " min for pods to be ready." }}
                 {% endif %}
                 If it fails, the run {{ "stops" if step.on_failure == "stop" else "keeps going" }}.
               </div>
@@ -99,7 +109,7 @@ workflow.name }} - Workflows - MASIMPLE CICD{% endblock %} {% block content %}
       </table>
     </div>
     {% else %}
-    <p class="mt-2 text-sm text-base-content/60">No steps yet — add a build or deploy step above.</p>
+    <p class="mt-2 text-sm text-base-content/60">No steps yet — add a build, deploy or check step above.</p>
     {% endif %}
   </div>
 </div>
@@ -311,20 +321,23 @@ workflow.name }} - Workflows - MASIMPLE CICD{% endblock %} {% block content %}
   <form method="dialog" class="modal-backdrop"><button>close</button></form>
 </dialog>
 
-<dialog id="add-deploy-step-modal" class="modal">
+{% macro manifest_step_modal(form, step_type, title, action, button_class) %}
+<dialog id="add-{{ step_type }}-step-modal" class="modal">
   <div class="modal-box w-11/12 max-w-2xl">
-    <h3 class="text-lg font-bold">Add Deploy Step</h3>
-    <form
-      method="POST"
-      action="{{ url_for('workflows.add_deploy_step', workflow_id=workflow.id) }}"
-      class="mt-4 flex flex-col gap-3"
-    >
-      {{ deploy_form.hidden_tag() }}
+    <h3 class="text-lg font-bold">{{ title }}</h3>
+    {% if step_type == "check" %}
+    <p class="mt-1 text-sm text-base-content/60">
+      Checks that these apps' pods are running and ready on their servers, without changing anything. It fails when one
+      isn't deployed or its pods aren't ready.
+    </p>
+    {% endif %}
+    <form method="POST" action="{{ action }}" class="mt-4 flex flex-col gap-3">
+      {{ form.hidden_tag() }}
       <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
         <div>
-          <span class="label text-sm">{{ deploy_form.group_names.label.text }}</span>
+          <span class="label text-sm">{{ form.group_names.label.text }}</span>
           <div class="max-h-40 overflow-y-auto rounded border border-base-300 p-2">
-            {% for subfield in deploy_form.group_names %}
+            {% for subfield in form.group_names %}
             <label class="flex items-center gap-2 py-0.5 text-sm">
               {{ subfield(class="checkbox checkbox-sm") }} {{ subfield.label.text }}
             </label>
@@ -334,9 +347,9 @@ workflow.name }} - Workflows - MASIMPLE CICD{% endblock %} {% block content %}
           </div>
         </div>
         <div>
-          <span class="label text-sm">{{ deploy_form.manifest_ids.label.text }}</span>
+          <span class="label text-sm">{{ form.manifest_ids.label.text }}</span>
           <div class="max-h-40 overflow-y-auto rounded border border-base-300 p-2">
-            {% for subfield in deploy_form.manifest_ids %}
+            {% for subfield in form.manifest_ids %}
             <label class="flex items-center gap-2 py-0.5 text-sm">
               {{ subfield(class="checkbox checkbox-sm") }} {{ subfield.label.text }}
             </label>
@@ -346,19 +359,26 @@ workflow.name }} - Workflows - MASIMPLE CICD{% endblock %} {% block content %}
           </div>
         </div>
       </div>
+      {% if form.wait_seconds %}
       <div>
-        {{ deploy_form.on_failure.label(class="label text-sm") }} {{ deploy_form.on_failure(class="select
-        select-bordered select-sm w-full") }}
+        {{ form.wait_seconds.label(class="label text-sm") }} {{ form.wait_seconds(class="select select-bordered select-sm w-full") }}
+      </div>
+      {% endif %}
+      <div>
+        {{ form.on_failure.label(class="label text-sm") }} {{ form.on_failure(class="select select-bordered select-sm w-full") }}
       </div>
 
       <div class="modal-action">
         <button type="button" class="btn btn-sm" onclick="this.closest('dialog').close()">Cancel</button>
-        {{ deploy_form.submit(class="btn btn-info btn-sm") }}
+        {{ form.submit(class="btn btn-sm " ~ button_class) }}
       </div>
     </form>
   </div>
   <form method="dialog" class="modal-backdrop"><button>close</button></form>
 </dialog>
+{% endmacro %}
+{{ manifest_step_modal(deploy_form, "deploy", "Add Deploy Step", url_for('workflows.add_deploy_step', workflow_id=workflow.id), "btn-info") }}
+{{ manifest_step_modal(check_form, "check", "Add Check Step", url_for('workflows.add_check_step', workflow_id=workflow.id), "btn-secondary") }}
 {% endif %}
 
 <datalist id="workflow-group-names">

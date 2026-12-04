@@ -1,6 +1,6 @@
 """Workflow orchestrator — an independent poll thread from both the build
-and deploy workers. It never executes a build or a deploy itself: each step
-is just a normal BuildBatch/DeploymentRun, enqueued into the existing
+and deploy workers. It never executes a build, deploy or pod check itself:
+each step is just a normal BuildBatch/DeploymentRun/PodCheck, enqueued into the existing
 build/deploy queues (see enqueue_build_batch/enqueue_deployment_run) and
 executed by their own worker threads exactly as a manual trigger would be.
 This loop only watches that BuildBatch/DeploymentRun's status and, once it
@@ -16,9 +16,19 @@ from datetime import datetime
 from sqlalchemy.orm import joinedload
 
 from app.extensions import db
-from app.models import BuildBatch, DeploymentRun, Object, Version, WorkflowRun, WorkflowStep, WorkflowStepRun
+from app.models import (
+    BuildBatch,
+    DeploymentRun,
+    Object,
+    PodCheck,
+    Version,
+    WorkflowRun,
+    WorkflowStep,
+    WorkflowStepRun,
+)
 from app.services.build.prefill import compute_build_prefill
 from app.services.build.worker import enqueue_build_batch
+from app.services.deployment.pod_check import enqueue_pod_check
 from app.services.deployment.worker import enqueue_deployment_run
 from app.services.discord.helpers import notify_awaiting_review as discord_notify_awaiting_review
 from app.services.discord.helpers import notify_run_finished as discord_notify_run_finished
@@ -31,6 +41,7 @@ POLL_INTERVAL_SECONDS = 2
 
 BUILD_TERMINAL_STATUSES = {"success", "failed", "partial_failure"}
 DEPLOY_TERMINAL_STATUSES = {"success", "failed", "partial_failure"}
+CHECK_TERMINAL_STATUSES = {"success", "failed"}
 # A run in one of these hasn't finished yet.
 ACTIVE_RUN_STATUSES = {"waiting", "queued", "running"}
 
@@ -365,15 +376,21 @@ def _start_step(run, step):
             _fail_step(run, step, "No manifests resolved for this step (its selected group(s)/items are empty).")
             return
 
-        deployment_run, _execution_count = enqueue_deployment_run(manifests=manifests, triggered_by=run.triggered_by)
         step_run = WorkflowStepRun(
             workflow_run_id=run.id,
             workflow_step_id=step.id,
             step_order=step.order,
             step_type=step.step_type,
             status="running",
-            deployment_run_id=deployment_run.id,
         )
+        if step.step_type == "check":
+            check = enqueue_pod_check(manifests, run.triggered_by, wait_seconds=step.check_wait_seconds or 0)
+            step_run.pod_check_id = check.id
+        else:
+            deployment_run, _execution_count = enqueue_deployment_run(
+                manifests=manifests, triggered_by=run.triggered_by
+            )
+            step_run.deployment_run_id = deployment_run.id
 
     db.session.add(step_run)
     db.session.commit()
@@ -392,6 +409,10 @@ def _check_current_step(run):
         batch = BuildBatch.query.get(step_run.batch_id)
         underlying_status = batch.status if batch else "failed"
         terminal = underlying_status in BUILD_TERMINAL_STATUSES
+    elif step_run.pod_check_id is not None:
+        check = db.session.get(PodCheck, step_run.pod_check_id)
+        underlying_status = check.status if check else "failed"
+        terminal = underlying_status in CHECK_TERMINAL_STATUSES
     else:
         deployment_run = DeploymentRun.query.get(step_run.deployment_run_id)
         underlying_status = deployment_run.status if deployment_run else "failed"

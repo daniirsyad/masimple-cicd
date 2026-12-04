@@ -142,7 +142,18 @@ def detail(run_id):
         executions=executions,
         log_tails={e.id: _log_tail(e.log) for e in executions},
         run_display_name=_run_display_name(run, executions),
+        check_manifest_ids=_checkable_manifest_ids(run, executions),
     )
+
+
+def _checkable_manifest_ids(run, executions):
+    """Manifests this run put on a server (and that still exist): what its
+    "Check pods" button checks. A deploy doesn't wait for pods itself."""
+    if run.action not in ("deploy", "restart"):
+        return []
+    return list(dict.fromkeys(
+        str(e.manifest_id) for e in executions if e.status == "success" and e.manifest_id is not None
+    ))
 
 
 @deployment_runs_bp.route("/status")

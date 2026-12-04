@@ -127,9 +127,7 @@ class ConfigMapEditForm(FlaskForm):
 
 
 # Field names (path/path_type/backend_service_name/backend_service_port)
-# deliberately match app/blueprints/yaml_generator/forms.py's IngressForm —
-# both are converted into the same fields dict shape consumed by the shared
-# app/services/yaml_generator/ingress.py's build().
+# are the fields dict shape consumed by app/services/yaml_generator/ingress.py's build().
 INGRESS_PATH_TYPE_CHOICES = [
     ("Prefix", "Prefix"),
     ("Exact", "Exact"),
@@ -210,11 +208,8 @@ def parse_label_pairs(text):
     return labels
 
 
-# Field names (peer_type/value, protocol/port) deliberately match
-# app/blueprints/yaml_generator/forms.py's own NetworkPolicy peer/port rows
-# — both are handed straight through (via .data) to the shared
-# app/services/yaml_generator/network_policy.py's build(), same "one
-# source of truth" precedent as Ingress's paths.
+# Field names (peer_type/value, protocol/port) are handed straight through
+# (via .data) to app/services/yaml_generator/network_policy.py's build().
 class NetworkPolicyPeerRowForm(Form):
     peer_type = SelectField("Peer Type", choices=NETWORK_POLICY_PEER_TYPE_CHOICES, default="pod")
     value = StringField("Labels (key=value,key2=value2) or CIDR", validators=[Optional(), Length(max=500)])

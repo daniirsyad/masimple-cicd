@@ -71,12 +71,7 @@ MASIMPLE CICD is an internal Flask web app with four halves:
    Services, PVs, and PVCs; a namespace dropdown above the tabs filters
    every namespaced tab and is kept when switching tabs. Pod logs stream live over Server-Sent Events
    (`kubectl logs -f` under the hood); everything else "live" in this app is
-   still plain interval polling. A standalone **YAML Generator**
-   (`/yaml-generator`) builds Deployment/Service/ConfigMap/Secret/Ingress/
-   NetworkPolicy YAML from form fields with a live preview, independent of
-   any manifest — its "Save as Manifest" action hands the result into this
-   module's own manifest-creation flow rather than persisting anything
-   itself.
+   still plain interval polling.
 4. A **Workflow module** on top of both of the above — chain existing
    Builders and DeploymentManifests into an ordered, reusable sequence (e.g.
    build → deploy to staging → deploy to prod) without re-entering any
@@ -104,12 +99,12 @@ different roles) — not a SaaS product with per-customer isolation.
 | Git integration | GitPython, provider-abstracted (`GitProvider` → `GitHubProvider`) |
 | Registry integration | docker-py, provider-abstracted (`RegistryProvider` → `DockerHubProvider`/`GHCRProvider`/`HarborProvider`/`ECRProvider`, all implemented) |
 | Image builds | provider-abstracted (`BuildEngine`): `"docker"` shells out to `docker buildx build` against a Docker/Podman-API daemon: a mounted socket, or a remote one set via `SystemConfig.docker_host` on `/config` (`tcp://`/`ssh://`/`unix://`; blank falls back to the `DOCKER_HOST` env var; "Test Connection" button pings it; a collapsible full-width guide below the form (linked from the field; field and guide only shown while Docker is the selected engine) generates the openssl/`daemon.json`/firewall/`kubectl` commands to set a remote host up for TLS on 2376, filled from the typed host); `"kaniko"` (re-enabled this session — see SESSION_START.md) launches `kaniko-executor` as its own short-lived Kubernetes Job in the app's own namespace instead, for clusters (e.g. CRI-O-backed) with no Docker-compatible socket to mount at all |
-| Kubernetes integration | shells out to the `kubectl` CLI (no `kubernetes` client library), provider-abstracted (`DeploymentProvider` → `KubernetesProvider`/`CustomAPIProvider`) — `kubectl` must be installed wherever MASIMPLE CICD itself runs; pod logs stream via `kubectl logs -f` over Server-Sent Events. Helm chart manifests shell out to the `helm` CLI (Helm 4 pinned in the Dockerfile; Helm 3 also works, `--atomic` vs `--rollback-on-failure` is picked by version) from `app/services/deployment/helm.py`, each call in its own temporary HELM_*_HOME |
+| Kubernetes integration | shells out to the `kubectl` CLI (no `kubernetes` client library), provider-abstracted (`DeploymentProvider` → `KubernetesProvider`/`CustomAPIProvider`) — `kubectl` must be installed wherever MASIMPLE CICD itself runs; pod logs stream via `kubectl logs -f` over Server-Sent Events. Helm chart manifests shell out to the `helm` CLI (Helm 4 pinned in the Dockerfile; Helm 3 also works; no `--wait`, deploys don't wait for pods) from `app/services/deployment/helm.py`, each call in its own temporary HELM_*_HOME |
 | AI description generation | provider-abstracted (`AIProvider` → `QwenProvider`/`ClaudeProvider`/`GeminiProvider`/`CustomAPIProvider`, all implemented) |
 | Credential encryption | `cryptography` Fernet, key from `SECRET_ENCRYPTION_KEY` env var (Image Builder) / `CREDENTIAL_ENCRYPTION_KEY` env var (Deployment module) |
 | AWS SDK | `boto3` — ECR `RegistryProvider` only (SigV4-signed calls, doesn't fit the generic Docker Registry v2 bearer-token flow the other registry providers share) |
-| YAML generation | `PyYAML` — YAML Generator page only; everywhere else in this app deliberately avoids it in favor of dict→`json.dumps()` (JSON is valid YAML) since that output only ever feeds `kubectl apply -f -`, never a human — see `app/services/yaml_generator/render.py` |
-| Tests | pytest against a **real** Postgres test DB (not sqlite/mocked), 1292 tests |
+| YAML generation | `PyYAML` — the cluster pages' Ingress/NetworkPolicy Form mode (`app/services/yaml_generator/render.py`) and parsing elsewhere; everywhere else in this app deliberately avoids it in favor of dict→`json.dumps()` (JSON is valid YAML) since that output only ever feeds `kubectl apply -f -`, never a human — see `app/services/yaml_generator/render.py` |
+| Tests | pytest against a **real** Postgres test DB (not sqlite/mocked), 1327 tests |
 | Lint / types | ruff (pyflakes, bugbear, import order) on everything but `migrations/`; mypy on `app/services` + `app/utils` (models treated as `Any`). Config in `pyproject.toml` |
 | Telegram integration | `requests` against the Bot API (`app/services/telegram/`) — both directions now: outbound `sendMessage` (security notifications, forgot-password links, workflow/build/deploy start-finish pushes) **and** inbound, via a long-polling `getUpdates` background thread (no webhook/public HTTPS needed) handling `/run`, `/status`, `/review`, `/build`, `/deploy`, `/update`, `/stop`, `/restart` bot commands and their inline-keyboard callbacks |
 | Discord integration | `requests` (REST) + `websocket-client` (Gateway) against the Discord API (`app/services/discord/`) — same notifications/commands as Telegram above (`/help` instead of `/start`), reached via a persistent Gateway WebSocket + native slash commands/Button/Select Menu components instead of long-polling + inline keyboards; group-resolution/action-table logic shared with Telegram via `app/services/bot_shared.py` |
@@ -129,8 +124,7 @@ different roles) — not a SaaS product with per-customer isolation.
   Secret/ConfigMap create-edit-delete forms, on top of its original
   read-only Pods/Nodes/Services/Ingress/PVs/PVCs/Workloads browsing),
   `workflows` (chains existing Builders/DeploymentManifests into an ordered,
-  reusable sequence — see the Workflow module below), `yaml_generator`
-  (builds Kubernetes resource YAML from form fields — see below).
+  reusable sequence — see the Workflow module below).
 - **One model file per table** under `app/models/`.
 - All model PKs are `UUID` (`sqlalchemy.dialects.postgresql.UUID`,
   `default=uuid.uuid4`) — never integer autoincrement.
@@ -182,7 +176,7 @@ different roles) — not a SaaS product with per-customer isolation.
   page": `app/static/js/yaml_editor.js` is a small shared module (exposed
   as `window.YamlEditor`, no bundler) for the CodeMirror YAML-editor init
   used by `deployment_manifests.js`, `deployment_servers.js`, and
-  `yaml_generator.js` — extracted specifically to fix a cursor-position bug
+  `deployment_pods.js` — extracted specifically to fix a cursor-position bug
   that existed in two independently duplicated copies, not a general
   code-sharing precedent for future pages.
 
@@ -378,6 +372,20 @@ backs the forgot-password flow: single-use, 15-minute expiry.
   Indexed on `(manifest_id, server_id, status, created_at)`
   (`ix_deployment_executions_lookup`) for the "current deployment of this
   pair" lookup `/deployment-manifests` runs per manifest x server.
+- `PodCheck` + `PodCheckResult` — a read-only "are its pods running?"
+  check (`app/services/deployment/pod_check.py`), deliberately not a
+  `DeploymentRun` (those count toward "is it deployed"). A check has
+  `status` (`queued`/`running`/`success`/`failed`), `wait_seconds` (0 =
+  check once; otherwise re-reads not-yet-ready pods every 5 s until then)
+  and one result per manifest × target server (`status`, `message`,
+  `workloads` JSONB, `manifest_name`/`server_name` kept when either is
+  deleted). It reads what is *deployed* (the current execution's
+  `rendered_yaml`, or `helm get manifest` of its release) and checks each
+  Deployment/StatefulSet/DaemonSet with `workload_readiness()` (controller
+  saw the latest spec, every wanted pod updated and ready; scaled to 0 =
+  not running). A pod in CrashLoopBackOff/ImagePullBackOff etc. ends the
+  wait early. The only readiness check: deploys don't wait. Run by its own worker thread (up to 4 checks at once per
+  process), never inside a request or the workflow tick.
 
 **Workflow module:**
 - `WorkflowRun` run in order: one click on several workflows makes one run
@@ -390,7 +398,8 @@ backs the forgot-password flow: single-use, 15-minute expiry.
   Ungrouped), `is_active`, `allowed_roles` (same
   access-gate shape as `Builder`/`DeploymentManifest`: empty means locked to
   `workflow.manage` users only).
-- `WorkflowStep` — one ordered step (`order`, `step_type` `build`/`deploy`,
+- `WorkflowStep` — one ordered step (`order`, `step_type` `build`/`deploy`/`check` — a check step picks
+  manifests like a deploy step and has `check_wait_seconds`,
   `on_failure` `stop`/`continue`). A `build` step either carries
   `bump_type`/`change_type_id`/`object`/`additional_description` typed in by
   hand at authoring time (unchanged legacy path — `/builders/build` requires
@@ -423,8 +432,8 @@ backs the forgot-password flow: single-use, 15-minute expiry.
   that step's `on_failure`, distinguishing a clean success from a
   continued-through failure).
 - `WorkflowStepRun` — one step's execution within one run;
-  `batch_id`/`deployment_run_id` point at the real `BuildBatch`/
-  `DeploymentRun` the orchestrator enqueued for it (exactly one is set), so
+  `batch_id`/`deployment_run_id`/`pod_check_id` point at the real
+  `BuildBatch`/`DeploymentRun`/`PodCheck` the orchestrator enqueued for it (exactly one is set), so
   the run page links straight into the existing build/deploy detail pages
   rather than duplicating any log UI. A step that couldn't even be started
   (nothing resolved, or a build step's builders don't share one Version/are
@@ -617,27 +626,14 @@ backs the forgot-password flow: single-use, 15-minute expiry.
   — computed server-side from live deploy-run history, not client state.
   Each action (Deploy/Update/Stop/Restart) has its own confirmation modal
   (fetched preview, no page navigation) and its own permission
-  (`deployment.deploy`/`update`/`stop`/`restart`). Each manifest also has a
-  "Rollout Wait Timeout (seconds)" field (`wait_for_ready_timeout_seconds`,
-  default 300, `0` disables the wait): after a successful `kubectl apply`,
-  Deploy/Update/Restart poll `kubectl rollout status` for every Deployment/
-  StatefulSet/DaemonSet the manifest declares (against one shared deadline
-  across all of them, not a fresh timeout per resource) before the action
-  counts as a success — closes the gap where a pod that crash-loops right
-  after a "successful" apply used to still show green. While a rollout is in
-  progress its pods are also polled every 3s for a known-bad container state
-  (`CrashLoopBackOff`, `ImagePullBackOff`, `ErrImagePull`, `InvalidImageName`,
-  `CreateContainerConfigError`, `CreateContainerError`) — seeing one aborts
-  the wait immediately (and, for a manifest bundling several workloads,
-  aborts waiting on the rest of them too) instead of blocking out the full
-  configured timeout, since a workload already in one of these states is
-  never going to recover on its own. This runs synchronously inside the
-  deploy worker and so holds the app's global single-flight deploy slot for
-  the whole wait — every other queued deploy is blocked until it finishes,
-  fails fast, or times out (same tradeoff Kaniko's own single-flight build
-  slot already accepts for a slow build). Workflow deploy steps inherit this
-  automatically with no orchestrator changes, since a step already just
-  watches its `DeploymentRun`'s terminal status.
+  (`deployment.deploy`/`update`/`stop`/`restart`). Deploy/Update/Restart
+  **don't wait for pods**: success means the cluster accepted the change
+  (`kubectl apply`, or `helm upgrade --install` without `--wait`, so a bad
+  Helm release is not rolled back). Waiting would hold the app-wide
+  one-at-a-time deploy slot. Whether pods came up is a pod check's job:
+  "Check pods" on a row/group or on the deploy run's page, or a workflow
+  check step (deploy → check, waiting up to N minutes). The bots' "deploy
+  finished" push says the pods weren't checked.
 - **`/helm-charts`** (`deployment_manifest.view` to list and download,
   `.manage` to upload and delete; under Deployment in the sidebar) — the
   shared uploaded Helm charts: one row per chart version (file, size, when
@@ -650,24 +646,6 @@ backs the forgot-password flow: single-use, 15-minute expiry.
   Upload (same checks as the manifest form; the same file again adds
   nothing), Delete (fails those manifests' queued deploys and leaves them
   "Needs a new chart").
-- **`/yaml-generator`** (`yaml_generator.view`, nested under the Deployment
-  sidebar group) — a standalone Kubernetes YAML builder: pick a resource
-  kind (Deployment/Service/ConfigMap/Secret/Ingress/NetworkPolicy), fill in form fields
-  (key/value rows for labels/env/data, port rows for Services), and get a
-  live-updating YAML preview (debounced, re-generated server-side on every
-  field change so the preview always matches what a save would actually
-  produce) in the same CodeMirror editor `/deployment-manifests` uses.
-  Copy-to-clipboard and Download-as-`.yaml` are pure client-side. "Save as
-  Manifest" hands the generated YAML off into `/deployment-manifests`'
-  own Create-Manifest flow via a one-shot session prefill (`name`/
-  `yaml_content` only) rather than persisting anything itself — nothing in
-  this blueprint ever touches `DeploymentManifest`/`db.session` directly,
-  so the actual save still goes through that flow's own validation/
-  permission checks (`deployment_manifest.manage`). Doesn't persist any
-  config of its own — no new DB tables. A generated `image` field accepts
-  a literal `{{SYS:VERSION}}`/`{{SYS:VERSION:key}}` token, since the
-  resolver that reads those (`app/services/deployment/resolver.py`) is a
-  plain regex over text, not YAML-structure-aware.
 - **`/deployment-runs`** — paginated run history (filter by status/
   manifest/server/date range), live "Deploy Status" widget (polls every
   3s) plus a user-configurable full-page auto-refresh (Off/5s/10s/30s/60s,
@@ -708,16 +686,16 @@ backs the forgot-password flow: single-use, 15-minute expiry.
     rule or TLS entry forces YAML-only editing (Form mode only ever
     shows/edits the first rule, so this stops an edit from silently
     dropping the rest). Describe is still available via the same
-    generic mechanism the read-only kinds below use. Shares its
-    manifest-building logic with `/yaml-generator`'s own Ingress
-    generator (`app/services/yaml_generator/ingress.py`).
+    generic mechanism the read-only kinds below use. Form mode builds
+    the YAML with `app/services/yaml_generator/ingress.py` (the package
+    name outlived the removed YAML Generator page).
   - **Network Policies** — full CRUD (`deployment_network_policy.manage`),
     same Form-or-raw-YAML pattern and same multi-rule-forces-YAML guard as
     Ingress. Form mode: pod selector (blank = applies to all pods),
     independent Ingress/Egress checkboxes each revealing their own peer
     list (Pod Selector labels / Namespace Selector labels / IP Block CIDR)
-    and port list. Shares logic with `/yaml-generator`'s NetworkPolicy
-    generator (`app/services/yaml_generator/network_policy.py`).
+    and port list. Form mode builds
+    the YAML with `app/services/yaml_generator/network_policy.py`.
   - **Nodes, Services, PersistentVolumes, PersistentVolumeClaims** —
     read-only, list + Describe modal only, deliberate scope choice (unlike
     the sections above).

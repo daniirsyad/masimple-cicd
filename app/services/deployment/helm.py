@@ -22,7 +22,6 @@ import tempfile
 import zipfile
 from contextlib import contextmanager
 from dataclasses import dataclass
-from functools import lru_cache
 from urllib.parse import urlparse
 
 import yaml
@@ -107,19 +106,6 @@ def decode_credentials(encrypted):
     if not encrypted:
         return {}
     return json.loads(decrypt(encrypted))
-
-
-@lru_cache(maxsize=1)
-def rollback_on_failure_flag():
-    """Helm 4 renamed `--atomic` to `--rollback-on-failure`. Asked once per
-    process; anything that doesn't report v3 gets the new name."""
-    try:
-        version = subprocess.run(
-            [HELM_PATH, "version", "--template", "{{.Version}}"], capture_output=True, text=True, timeout=10
-        ).stdout.strip()
-    except (OSError, subprocess.TimeoutExpired):
-        version = ""
-    return "--atomic" if version.startswith("v3") else "--rollback-on-failure"
 
 
 @contextmanager

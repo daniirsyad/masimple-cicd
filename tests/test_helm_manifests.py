@@ -216,13 +216,13 @@ class TestHelmWorker:
         return calls
 
     def test_deploy_upgrades_the_release_and_records_it(self, app, servers, helm_calls):
-        manifest_id = _helm_manifest(app, servers["kube"], wait_for_ready_timeout_seconds=90)
+        manifest_id = _helm_manifest(app, servers["kube"])
         execution_id = _run(app, manifest_id)
 
         name, args, kwargs = helm_calls[0]
         chart, release, namespace, values = args
         assert name == "helm_upgrade" and (release, namespace, values) == ("web", "apps", "replicaCount: 2\n")
-        assert chart.label() == "web@1.2.3" and kwargs["wait_timeout_seconds"] == 90
+        assert chart.label() == "web@1.2.3" and kwargs == {}
         with app.app_context():
             execution = DeploymentExecution.query.get(execution_id)
             assert execution.status == "success"
@@ -243,11 +243,11 @@ class TestHelmWorker:
             assert DeploymentExecution.query.get(execution_id).status == "success"
 
     def test_restart_rolls_the_installed_release(self, app, servers, helm_calls):
-        manifest_id = _helm_manifest(app, servers["kube"], wait_for_ready_timeout_seconds=30)
+        manifest_id = _helm_manifest(app, servers["kube"])
         _run(app, manifest_id)
         execution_id = _run(app, manifest_id, action="restart")
 
-        assert helm_calls[-1] == ("helm_restart", ("web", "apps"), {"wait_timeout_seconds": 30})
+        assert helm_calls[-1] == ("helm_restart", ("web", "apps"), {})
         with app.app_context():
             execution = DeploymentExecution.query.get(execution_id)
             assert execution.status == "success" and execution.helm_release_name == "web"

@@ -62,10 +62,10 @@ BASE_PERMISSIONS = [
     ("deployment_ingress.manage", "Create, edit, and delete Kubernetes Ingresses"),
     ("deployment_network_policy.manage", "Create, edit, and delete Kubernetes Network Policies"),
     ("deployment_workload.restart", "Trigger a rolling restart of a Kubernetes Deployment's pods"),
+    ("deployment.check", "Check whether deployed apps' pods are running (read-only)"),
     ("workflow.view", "View workflows and their run history"),
     ("workflow.manage", "Create, edit, and delete workflows"),
     ("workflow.run", "Trigger a workflow run"),
-    ("yaml_generator.view", "View and use the Kubernetes YAML generator"),
 ]
 
 # Retired in favor of the four granular deployment.* permissions above (one
