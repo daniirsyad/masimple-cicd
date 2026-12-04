@@ -27,7 +27,7 @@ Then ask me what to work on next rather than assuming.
 
 ## Current state
 
-- **1304 tests passing** (as of the last full run).
+- **1311 tests passing** (as of the last full run).
 - **This session's work, part 33**: deploys no longer wait for pods
   (asked: "I want to make this feature is on the check step only"):
   1. Deploy/Update/Restart only apply: removed `wait_timeout_seconds` from
@@ -45,6 +45,23 @@ Then ask me what to work on next rather than assuming.
   4. `test_kubernetes_provider_wait_for_ready.py` became
      `test_kubernetes_provider_pods.py` (fail-fast reason, live-status
      limit, apply/restart don't wait); wait tests removed elsewhere.
+  5. Migration `2cd5ac5a3b4b` creates `deployment.check` and grants it to
+     `is_system` roles: it was only in `seed_admin.py`, and a hand-run
+     `flask db upgrade` skips seeds, so the "Check pods" buttons were
+     hidden for everyone on dev.
+  6. The "Check pods" dialog now asks how long to wait (check once / up to
+     1, 5, 10 min; `pod_check.WAIT_CHOICES`, shared with the workflow step
+     and the `POD_CHECK_WAIT_CHOICES` Jinja global) and starts on its Check
+     button; the route rejects other values. While a check can still wait,
+     a not-ready pair stays "queued" (shown in progress) with its latest
+     state, instead of showing failed until the next re-check.
+  7. Each server line in the dialog has "Open pods": the cluster Pods page
+     (`/deployment-pods/<server>?namespace=`) in the checked workloads'
+     namespace (one namespace; Helm with nothing read falls back to the
+     manifest's; otherwise all namespaces). `_cluster_pods_url()` in
+     deployment_manifests/routes.py adds it only for kube servers the user
+     can open (`deployment_pod.view` + server access); the JS runs
+     `htmx.process` on the results so the link is boosted.
 - **Prior session's work, part 32**: pod checks (asked: "a feature to check
   if the pods already running or not ... not included in deployment, but
   additional and possible to add to the workflows item"):

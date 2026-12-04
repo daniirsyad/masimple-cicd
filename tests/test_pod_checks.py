@@ -158,6 +158,19 @@ class TestRunPodCheck:
         assert _check(app, deployed["manifest"], wait_seconds=60)[0] == "success"
         assert len(calls) == 2
 
+    def test_shows_in_progress_while_waiting(self, app, deployed, monkeypatch):
+        seen = []
+
+        def fake(self, manifest_yaml, namespace=None):
+            with app.app_context():
+                seen.append(PodCheckResult.query.one().status)
+            return [_workload(len(seen) > 1)]
+
+        monkeypatch.setattr(KubernetesProvider, "check_workloads", fake)
+        monkeypatch.setattr(pod_check_module, "RECHECK_INTERVAL_SECONDS", 0)
+        assert _check(app, deployed["manifest"], wait_seconds=60)[0] == "success"
+        assert seen == ["queued", "queued"]  # not marked failed while it can still wait
+
     def test_crash_looping_pod_stops_the_wait(self, app, deployed, monkeypatch):
         calls = _fake_cluster(monkeypatch, [_workload(False, "pod web-1 is CrashLoopBackOff")], [_workload(True)])
         status, results = _check(app, deployed["manifest"], wait_seconds=60)
@@ -205,6 +218,51 @@ class TestRoutes:
         data = client.get(status_url).get_json()
         assert data["status"] == "queued"
         assert data["results"][0]["manifest"] == "shop"
+
+    def test_wait_choice_is_used(self, app, deployed, perm_client):
+        client = perm_client("deployment_manifest.view", "deployment.check", "deployment_server.manage")
+        data = {"manifest_ids": [str(deployed["manifest"])], "wait_seconds": "300"}
+        assert client.post("/deployment-manifests/pod-checks", data=data).status_code == 200
+        with app.app_context():
+            assert PodCheck.query.one().wait_seconds == 300
+
+    def test_wait_must_be_one_of_the_choices(self, app, deployed, perm_client):
+        client = perm_client("deployment_manifest.view", "deployment.check", "deployment_server.manage")
+        data = {"manifest_ids": [str(deployed["manifest"])], "wait_seconds": "99999"}
+        assert client.post("/deployment-manifests/pod-checks", data=data).status_code == 400
+
+    def test_dialog_offers_the_wait_choices(self, app, deployed, perm_client):
+        client = perm_client("deployment_manifest.view", "deployment.check")
+        page = client.get("/deployment-manifests/").data
+        assert b'id="pod-check-wait"' in page and b'<option value="600">Up to 10 minutes</option>' in page
+
+    def _status_after_check(self, app, deployed, monkeypatch, client, workloads):
+        _fake_cluster(monkeypatch, workloads)
+        response = client.post("/deployment-manifests/pod-checks", data={"manifest_ids": [str(deployed["manifest"])]})
+        status_url = response.get_json()["status_url"]
+        with app.app_context():
+            run_pod_check(PodCheck.query.one().id)
+        return client.get(status_url).get_json()["results"][0]
+
+    def test_open_pods_link_goes_to_the_workloads_namespace(self, app, deployed, perm_client, monkeypatch):
+        client = perm_client(
+            "deployment_manifest.view", "deployment.check", "deployment_server.manage", "deployment_pod.view"
+        )
+        result = self._status_after_check(app, deployed, monkeypatch, client, [_workload(True)])
+        assert result["pods_url"] == f"/deployment-pods/{deployed['kube']}?namespace=shop"
+
+    def test_no_namespace_opens_all_namespaces(self, app, deployed, perm_client, monkeypatch):
+        client = perm_client(
+            "deployment_manifest.view", "deployment.check", "deployment_server.manage", "deployment_pod.view"
+        )
+        workload = dict(_workload(True), namespace=None)
+        result = self._status_after_check(app, deployed, monkeypatch, client, [workload])
+        assert result["pods_url"] == f"/deployment-pods/{deployed['kube']}"
+
+    def test_no_link_without_cluster_access(self, app, deployed, perm_client, monkeypatch):
+        client = perm_client("deployment_manifest.view", "deployment.check", "deployment_server.manage")
+        result = self._status_after_check(app, deployed, monkeypatch, client, [_workload(True)])
+        assert result["pods_url"] is None
 
     def test_needs_the_permission(self, app, deployed, perm_client):
         client = perm_client("deployment_manifest.view")

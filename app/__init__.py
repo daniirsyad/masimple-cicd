@@ -106,6 +106,9 @@ def create_app(config_name=None):
     app.jinja_env.filters["timeago"] = time_ago
     app.jinja_env.filters["status_word"] = status_word
     app.jinja_env.globals["DEPLOY_ACTION_WORDS"] = DEPLOY_ACTION_WORDS
+    from app.services.deployment.pod_check import WAIT_CHOICES as POD_CHECK_WAIT_CHOICES
+
+    app.jinja_env.globals["POD_CHECK_WAIT_CHOICES"] = POD_CHECK_WAIT_CHOICES
 
     @app.before_request
     def _start_request():

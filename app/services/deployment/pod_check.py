@@ -31,6 +31,10 @@ MAX_CONCURRENT_CHECKS = 4
 # (the worker restarted); it's failed so a workflow waiting on it moves on.
 STALE_AFTER_WAIT_SECONDS = 10 * 60
 
+# How long a check may wait for pods to become ready: the choices offered by
+# the "Check pods" dialog and a workflow check step. 0 = check once.
+WAIT_CHOICES = [(0, "Check once"), (60, "Up to 1 minute"), (300, "Up to 5 minutes"), (600, "Up to 10 minutes")]
+
 _worker_started = False
 _worker_lock = threading.Lock()
 
@@ -108,15 +112,21 @@ def run_pod_check(check_id):
     deadline = time.monotonic() + check.wait_seconds
     pending = check.results.all()
     while pending:
+        can_wait = time.monotonic() + RECHECK_INTERVAL_SECONDS <= deadline
         again = []
         for result in pending:
             status, message, workloads, retry = check_pair(result)
-            result.status, result.message, result.workloads = status, message, workloads
+            result.message, result.workloads = message, workloads
             result.checked_at = datetime.utcnow()
-            if retry:
+            if retry and can_wait:
+                # Still waiting: stays "queued" (shown as in progress) with
+                # its latest state as the message.
+                result.status = "queued"
                 again.append(result)
+            else:
+                result.status = status
         db.session.commit()
-        if not again or time.monotonic() + RECHECK_INTERVAL_SECONDS > deadline:
+        if not again:
             break
         time.sleep(RECHECK_INTERVAL_SECONDS)
         pending = again

@@ -3,6 +3,8 @@ from wtforms import BooleanField, SelectField, SelectMultipleField, StringField,
 from wtforms.validators import DataRequired, Length, Optional
 from wtforms.widgets import CheckboxInput, ListWidget
 
+from app.services.deployment.pod_check import WAIT_CHOICES
+
 ON_FAILURE_CHOICES = [("stop", "Stop the run"), ("continue", "Continue to the next step")]
 
 
@@ -71,7 +73,7 @@ class DeployStepForm(FlaskForm):
     submit = SubmitField("Add Deploy Step")
 
 
-CHECK_WAIT_CHOICES = [(0, "Check once"), (60, "Up to 1 minute"), (300, "Up to 5 minutes"), (600, "Up to 10 minutes")]
+CHECK_WAIT_CHOICES = WAIT_CHOICES
 
 
 class CheckStepForm(DeployStepForm):

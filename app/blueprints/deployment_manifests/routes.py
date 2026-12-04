@@ -39,6 +39,7 @@ from app.services.deployment.helm import (
 )
 from app.services.deployment.helpers import KUBE_CONNECTION_TYPE
 from app.services.deployment.image_slots import apply_image_slots, find_image_slots
+from app.services.deployment.pod_check import WAIT_CHOICES as POD_CHECK_WAIT_CHOICES
 from app.services.deployment.pod_check import enqueue_pod_check
 from app.services.deployment.resolver import UnresolvedPlaceholderError, find_placeholder_keys, resolve_manifest
 from app.services.deployment.worker import (
@@ -1053,8 +1054,12 @@ def start_pod_check():
     manifests = _load_manifests_from_form()
     if not manifests:
         return jsonify({"ok": False, "error": "Pick at least one manifest."}), 400
+    wait_seconds = request.form.get("wait_seconds", "0")
+    allowed = {str(seconds): seconds for seconds, _label in POD_CHECK_WAIT_CHOICES}
+    if wait_seconds not in allowed:
+        return jsonify({"ok": False, "error": "Pick how long to wait from the list."}), 400
     _enforce_trigger_access(manifests)
-    check = enqueue_pod_check(manifests, current_user.id)
+    check = enqueue_pod_check(manifests, current_user.id, wait_seconds=allowed[wait_seconds])
     log_activity(
         action="CHECK_PODS",
         target_type="pod_check",
@@ -1062,6 +1067,28 @@ def start_pod_check():
         description=f"Checked pods of: {', '.join(manifest.name for manifest in manifests)}",
     )
     return jsonify({"ok": True, "status_url": url_for("deployment_manifests.pod_check_status", check_id=check.id)})
+
+
+def _cluster_pods_url(result):
+    """Link to the server's cluster Pods page, in the namespace the checked
+    workloads run in, when this user can open it (else None). A Helm
+    release with nothing read back yet falls back to the manifest's
+    namespace; YAML with no namespace, or several, opens all namespaces."""
+    server = result.server
+    if (
+        server is None
+        or server.connection_type != KUBE_CONNECTION_TYPE
+        or not current_user.has_permission("deployment_pod.view")
+        or not server.is_accessible_to(current_user)
+    ):
+        return None
+    namespaces = {workload.get("namespace") for workload in result.workloads or []}
+    namespace = namespaces.pop() if len(namespaces) == 1 else None
+    if namespace is None and not result.workloads and result.manifest is not None and result.manifest.is_helm:
+        namespace = result.manifest.helm_namespace
+    if namespace:
+        return url_for("deployment_pods.list_pods", server_id=server.id, namespace=namespace)
+    return url_for("deployment_pods.list_pods", server_id=server.id)
 
 
 @deployment_manifests_bp.route("/pod-checks/<uuid:check_id>")
@@ -1072,7 +1099,7 @@ def pod_check_status(check_id):
         {
             "status": check.status,
             "error": check.error,
-            "results": [result.public() for result in check.results],
+            "results": [dict(result.public(), pods_url=_cluster_pods_url(result)) for result in check.results],
         }
     )
 
