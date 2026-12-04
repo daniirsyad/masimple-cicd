@@ -1,4 +1,4 @@
-{% extends "base.html" %} {% from "partials/_macros.html" import delete_impact, entry_actions %} {% block title %}Helm Charts -
+{% extends "base.html" %} {% from "partials/_macros.html" import delete_impact, entry_actions, file_drop %} {% block title %}Helm Charts -
 MASIMPLE CICD{% endblock %} {% block content %}
 {% set can_manage = current_user.has_permission("deployment_manifest.manage") %}
 <div class="flex flex-wrap items-center justify-between gap-2">
@@ -103,16 +103,20 @@ MASIMPLE CICD{% endblock %} {% block content %}
     >
       {{ form.hidden_tag() }}
       <div>
-        {{ form.chart_file.label(class="label text-sm") }}
-        {{ form.chart_file(class="file-input file-input-bordered file-input-sm w-full", accept=".tgz,.tar.gz,.zip,application/gzip,application/zip") }}
+        {{ file_drop(form.chart_file, "Drop a chart file here", ".tgz or .zip", ".tgz,.tar.gz,.zip,application/gzip,application/zip", 10) }}
         {% for error in form.chart_file.errors %}
         <p class="text-error text-sm">{{ error }}</p>
         {% endfor %}
-        <p class="mt-1 text-xs text-base-content/60">
-          Make a .tgz with <code>helm package &lt;chart-folder&gt;</code>, or zip the chart's folder (the one with
-          Chart.yaml). Name and version come from Chart.yaml; a version can't be uploaded again with different
-          contents. If the chart has dependencies, run <code>helm dependency update</code> first. Up to 10 MB.
+        <p class="mt-2 text-xs text-base-content/60">
+          Name and version are read from Chart.yaml. A version can't be uploaded again with different contents.
         </p>
+        <details class="mt-1 text-xs text-base-content/60">
+          <summary class="cursor-pointer">How do I make a chart file?</summary>
+          <p class="mt-1">
+            Run <code>helm package &lt;chart-folder&gt;</code>, or zip the folder that holds Chart.yaml. If the chart has
+            dependencies, run <code>helm dependency update</code> first.
+          </p>
+        </details>
       </div>
       <div class="modal-action">
         <button type="button" class="btn btn-sm" onclick="this.closest('dialog').close()">Cancel</button>

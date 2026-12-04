@@ -8,38 +8,23 @@ content %}
 </div>
 {% include "deployment_pods/_nav.html" %}
 
-<div class="card mt-4 bg-base-100 shadow-sm">
+<div id="cluster-panel" class="card mt-4 bg-base-100 shadow-sm">
   <div class="card-body p-4">
-    {% if kind_config.namespaced %}
-    <form method="get" class="flex flex-wrap items-end gap-2">
-      <div>
-        <label class="label text-sm">Namespace</label>
-        <input
-          type="text"
-          name="namespace"
-          value="{{ namespace }}"
-          placeholder="all namespaces"
-          class="input input-bordered input-sm"
-        />
-      </div>
-      <button type="submit" class="btn btn-sm btn-primary">Filter</button>
-    </form>
-    {% endif %}
 
     {% if error %}
-    <div class="alert alert-error {{ 'mt-4' if kind_config.namespaced else '' }} text-sm">{{ error }}</div>
+    <div class="alert alert-error text-sm">{{ error }}</div>
     {% elif not resources %}
-    <p class="{{ 'mt-4' if kind_config.namespaced else '' }} text-sm text-base-content/60">
+    <p class="text-sm text-base-content/60">
       No {{ kind_config.label.lower() }} found{{ ' in namespace "' ~ namespace ~ '"' if namespace }}.
     </p>
     {% else %}
-    <div class="{{ 'mt-4' if kind_config.namespaced else '' }} overflow-x-auto">
+    <div class="overflow-x-auto">
       <table class="table table-sm">
         <thead>
           <tr>
             <th>Name</th>
             {% if kind_config.namespaced %}
-            <th>Namespace</th>
+            {% if not namespace %}<th>Namespace</th>{% endif %}
             {% endif %}
             <th>Summary</th>
             <th>Created</th>
@@ -51,7 +36,7 @@ content %}
           <tr>
             <td>{{ resource.name }}</td>
             {% if kind_config.namespaced %}
-            <td>{{ resource.namespace }}</td>
+            {% if not namespace %}<td>{{ resource.namespace }}</td>{% endif %}
             {% endif %}
             <td class="text-xs text-base-content/60">{{ resource.summary }}</td>
             <td class="text-xs text-base-content/60">{{ resource.created_at or "—" }}</td>

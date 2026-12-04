@@ -312,3 +312,51 @@ html.page-loading::after {
     --entry-rail: oklch(var(--wa));
   }
 }
+
+/* Drop area for file fields (file_drop macro, js/file-drop.js). */
+.file-drop-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 1.75rem 1rem;
+  border: 2px dashed oklch(var(--bc) / 0.22);
+  border-radius: var(--rounded-box, 1rem);
+  text-align: center;
+  color: oklch(var(--bc) / 0.7);
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+.file-drop-zone:hover,
+.file-drop-zone.is-dragging {
+  border-color: oklch(var(--p));
+  background: oklch(var(--p) / 0.06);
+}
+.file-drop-zone.is-dragging .file-drop-title {
+  color: oklch(var(--p));
+}
+.file-drop-zone.is-invalid {
+  border-color: oklch(var(--er));
+}
+.file-drop-zone:has(input:focus-visible) {
+  outline: 2px solid oklch(var(--p));
+  outline-offset: 2px;
+}
+.file-drop-chosen {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid oklch(var(--bc) / 0.15);
+  border-radius: var(--rounded-box, 1rem);
+  background: oklch(var(--b2));
+}
+.file-drop-chosen.hidden,
+.file-drop-zone.hidden {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .file-drop-zone {
+    transition: none;
+  }
+}

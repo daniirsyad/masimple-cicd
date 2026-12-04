@@ -7,35 +7,21 @@
 </div>
 {% include "deployment_pods/_nav.html" %}
 
-<div class="card mt-4 bg-base-100 shadow-sm">
+<div id="cluster-panel" class="card mt-4 bg-base-100 shadow-sm">
   <div class="card-body p-4">
-    <form method="get" class="flex flex-wrap items-end gap-2">
-      <div>
-        <label class="label text-sm">Namespace</label>
-        <input
-          type="text"
-          name="namespace"
-          value="{{ namespace_filter }}"
-          placeholder="all namespaces"
-          class="input input-bordered input-sm"
-        />
-      </div>
-      <button type="submit" class="btn btn-sm btn-primary">Filter</button>
-    </form>
-
     {% if error %}
-    <div class="alert alert-error mt-4 text-sm">{{ error }}</div>
+    <div class="alert alert-error text-sm">{{ error }}</div>
     {% elif not rows %}
-    <p class="mt-4 text-sm text-base-content/60">
+    <p class="text-sm text-base-content/60">
       No workloads found{{ ' in namespace "' ~ namespace_filter ~ '"' if namespace_filter }}.
     </p>
     {% else %}
-    <div class="mt-4 overflow-x-auto">
+    <div class="overflow-x-auto">
       <table class="table table-sm">
         <thead>
           <tr>
             <th>Name</th>
-            <th>Namespace</th>
+            {% if not namespace_filter %}<th>Namespace</th>{% endif %}
             <th>Ready</th>
             <th>Image(s)</th>
             <th>Created</th>
@@ -46,7 +32,7 @@
           {% for row in rows %}
           <tr>
             <td>{{ row.name }}</td>
-            <td>{{ row.namespace }}</td>
+            {% if not namespace_filter %}<td>{{ row.namespace }}</td>{% endif %}
             <td>{{ row.ready }}</td>
             <td class="text-xs text-base-content/60">{{ row.images }}</td>
             <td class="text-xs text-base-content/60">{{ row.created_at or "—" }}</td>

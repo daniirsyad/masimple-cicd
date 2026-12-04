@@ -19,30 +19,16 @@
 </div>
 {% include "deployment_pods/_nav.html" %}
 
-<div class="card mt-4 bg-base-100 shadow-sm">
+<div id="cluster-panel" class="card mt-4 bg-base-100 shadow-sm">
   <div class="card-body p-4">
-    <form method="get" class="flex flex-wrap items-end gap-2">
-      <div>
-        <label class="label text-sm">Namespace</label>
-        <input
-          type="text"
-          name="namespace"
-          value="{{ namespace_filter }}"
-          placeholder="all namespaces"
-          class="input input-bordered input-sm"
-        />
-      </div>
-      <button type="submit" class="btn btn-sm btn-primary">Filter</button>
-    </form>
-
     {% if error %}
-    <div class="alert alert-error mt-4 text-sm">{{ error }}</div>
+    <div class="alert alert-error text-sm">{{ error }}</div>
     {% elif not rows %}
-    <p class="mt-4 text-sm text-base-content/60">
+    <p class="text-sm text-base-content/60">
       No ingresses found{{ ' in namespace "' ~ namespace_filter ~ '"' if namespace_filter }}.
     </p>
     {% else %}
-    <div class="mt-4">
+    <div>
       <table class="table entry-table">
         <thead class="sr-only"><tr><th>Name</th><th>Actions</th></tr></thead>
         <tbody>

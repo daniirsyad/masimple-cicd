@@ -27,7 +27,47 @@ Then ask me what to work on next rather than assuming.
 
 ## Current state
 
-- **1292 tests passing** (as of the last full run).
+- **1304 tests passing** (as of the last full run).
+- **This session's work, part 28**: chart upload drop area and the cluster
+  pages' namespace picker (asked: "improve upload chart UI, better to use
+  dropfile" and "filter by selection namespace"; designed first on a canvas,
+  then "make sure the loading is in here when click the tab menu"):
+  1. `file_drop` macro (`partials/_macros.html`) + `js/file-drop.js` (head,
+     document listeners) + `.file-drop-*` CSS: the real file input sits in a
+     `<label>`, drop fills `input.files`, chosen-file card with Replace/✕,
+     type and size checked in the browser. Used on Helm Charts' Upload Chart
+     and the manifest form's chart file (`.helm-chart-file-input` kept).
+  2. Cluster pages: `_nav.html` now holds a namespace `<select>` (pages
+     passing `namespace_options`, from `_namespace_choices`; one extra
+     `kubectl get ns` on Pods/Workloads/namespaced resource kinds) that
+     submits on change, and every tab link carries `?namespace=`
+     (cluster-wide tabs grey). The seven free-text filter forms are gone;
+     the Namespace column hides when one namespace is picked.
+  3. Tab click / namespace change: loading.js swaps `#cluster-panel` for a
+     spinner at once; the request sends `X-Spinner-Shown`, which
+     `@loading_page_first` treats like `X-Render-Now` (page.js still counts
+     it as a click, so the newest click wins).
+  4. Checked in headless Chromium against the dev app (drop, wrong type,
+     11 MB file, tab spinner, namespace pick). New tests in
+     `TestNamespacePicker` and the Helm Charts page test.
+- **Prior session's work, part 27**: Helm chart for MASIMPLE CICD itself
+  (asked: "help me to create the helm chart"; picked "chart for MASIMPLE
+  CICD" over a chart for another app):
+  1. `helm/masimple-cicd/` mirrors `k8s/deployment.yaml` +
+     `network-policy.yaml`: one pod with `web` (`RUN_WORKERS=0`, port 8000,
+     /login probes) and `worker` (`python worker.py`), `Recreate`, hostPath
+     app data (`dataHostPath`, required), Service, Secret made by the chart
+     or `existingSecret`, kaniko ServiceAccount/Role/RoleBinding behind
+     `kaniko.enabled` (adds NODE_NAME/KANIKO_WORKSPACE_HOST_PATH),
+     NetworkPolicy only when `networkPolicy.allowedCidrs` is set. No
+     Namespace object (use `--create-namespace`), no Ingress.
+  2. Checked with `helm lint` and `kubeconform -strict` (minimal values: 2
+     resources, everything on: 7). Not installed on a cluster (the current
+     kubectl context is a real one).
+  3. Compose setup: the local Compose DB was 21 migrations behind; ran the
+     /setup steps in the web container after a pg_dump backup; menus
+     unchanged (27 rows). `.env` has no ADMIN_* vars, so the Compose
+     admin is the seed default.
 - **This session's work, part 26**: production timings and the SSE
   question (asked: "do next until finished", items 4 and 5 of the list):
   1. gunicorn access log on stdout (`entrypoint.sh`): time, request,

@@ -62,14 +62,17 @@ def loading_page_first(message):
     once instead of the old page sitting there until the cluster answers.
 
     Full page loads (no HX-Request) render directly, and so does a request
-    with a flash message waiting, since the spinner page would use it up.
+    with a flash message waiting, since the spinner page would use it up, or
+    one sent with X-Spinner-Shown (the page already shows its own spinner,
+    e.g. the cluster tabs' panel).
     Put it under @permission_required, so a 403 still shows straight away.
     """
 
     def decorator(view_func):
         @wraps(view_func)
         def wrapped(*args, **kwargs):
-            if request.headers.get("HX-Request") and not request.headers.get("X-Render-Now") and not session.get("_flashes"):
+            render_now = request.headers.get("X-Render-Now") or request.headers.get("X-Spinner-Shown")
+            if request.headers.get("HX-Request") and not render_now and not session.get("_flashes"):
                 return render_template("partials/loading_page.html", message=message)
             return view_func(*args, **kwargs)
 

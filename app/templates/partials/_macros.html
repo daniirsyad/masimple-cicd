@@ -168,3 +168,32 @@
   </td>
 </tr>
 {%- endmacro %}
+
+{# A file field as a drop area (js/file-drop.js): drag a file onto it, or
+   click/Enter to browse. The real <input type="file"> stays inside, so the
+   form submits it as before. Checks type and size in the browser first. #}
+{% macro file_drop(field, title, kinds, accept, max_mb, input_class="") -%}
+<div class="file-drop" data-max-bytes="{{ max_mb * 1024 * 1024 }}" data-accept="{{ accept }}" data-kinds="{{ kinds }}">
+  <label class="file-drop-zone">
+    {{ field(class="sr-only " ~ input_class, accept=accept) }}
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 15V4" /><path d="m7 9 5-5 5 5" /><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+    </svg>
+    <span class="file-drop-title font-semibold">{{ title }}</span>
+    <span class="text-sm text-base-content/70">or <span class="link link-primary">choose a file</span></span>
+    <span class="text-xs text-base-content/60">{{ kinds }}, up to {{ max_mb }} MB</span>
+  </label>
+  <div class="file-drop-chosen hidden">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-primary" aria-hidden="true">
+      <path d="M21 8 12 3 3 8v8l9 5 9-5z" /><path d="M3 8l9 5 9-5" /><path d="M12 13v8" />
+    </svg>
+    <div class="min-w-0 flex-1">
+      <div class="file-drop-name truncate text-sm font-semibold"></div>
+      <div class="file-drop-size text-xs text-base-content/60"></div>
+    </div>
+    <button type="button" class="file-drop-replace btn btn-ghost btn-xs">Replace</button>
+    <button type="button" class="file-drop-clear btn btn-ghost btn-xs" aria-label="Remove file">&#x2715;</button>
+  </div>
+  <p class="file-drop-error mt-1 hidden text-sm text-error" role="alert"></p>
+</div>
+{%- endmacro %}

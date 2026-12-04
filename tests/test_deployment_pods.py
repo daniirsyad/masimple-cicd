@@ -357,6 +357,8 @@ class TestListResources:
         received = {}
 
         def _fake_list(self, kubectl_kind, namespace=None, all_namespaces=False):
+            if kubectl_kind == "namespace":  # the namespace picker's own list
+                return []
             received["namespace"] = namespace
             received["all_namespaces"] = all_namespaces
             return []
@@ -371,6 +373,8 @@ class TestListResources:
         received = {}
 
         def _fake_list(self, kubectl_kind, namespace=None, all_namespaces=False):
+            if kubectl_kind == "namespace":  # the namespace picker's own list
+                return []
             received["namespace"] = namespace
             received["all_namespaces"] = all_namespaces
             return []
@@ -2066,3 +2070,66 @@ class TestLoadingPageFirst:
     def test_no_permission_is_still_403(self, noperm_client, kube_server):
         response = noperm_client.get(f"/deployment-pods/{kube_server}", headers={"HX-Request": "true"})
         assert response.status_code == 403
+
+    def test_tab_click_with_its_own_spinner_renders_the_real_page(self, pod_client, kube_server, monkeypatch):
+        monkeypatch.setattr(KubernetesProvider, "list_pods", lambda self, namespace=None: [])
+        response = pod_client.get(
+            f"/deployment-pods/{kube_server}", headers={"HX-Request": "true", "X-Spinner-Shown": "1"}
+        )
+        assert response.status_code == 200
+        assert b"Reading the cluster..." not in response.data
+        assert b'id="cluster-panel"' in response.data
+
+
+class TestNamespacePicker:
+    """Every namespaced cluster tab picks its namespace from a list, and the
+    tab links carry the picked one."""
+
+    @staticmethod
+    def _cluster(monkeypatch):
+        def _list(self, kubectl_kind, namespace=None, all_namespaces=False):
+            if kubectl_kind == "namespace":
+                return [{"metadata": {"name": n}} for n in ("kube-system", "apps", "checkout")]
+            return []
+
+        monkeypatch.setattr(KubernetesProvider, "list_resources", _list)
+        for method in ("list_secrets", "list_configmaps", "list_ingresses", "list_network_policies"):
+            monkeypatch.setattr(KubernetesProvider, method, _no_secrets)
+        monkeypatch.setattr(
+            KubernetesProvider,
+            "list_pods",
+            lambda self, namespace=None: [
+                {"name": "api-1", "namespace": "checkout", "phase": "Running", "ready": "1/1", "restarts": 0}
+            ],
+        )
+
+    @pytest.mark.parametrize(
+        "path",
+        ["", "/secrets", "/configmaps", "/ingresses", "/network-policies", "/workloads", "/resources/services"],
+    )
+    def test_namespaced_tabs_list_namespaces_and_keep_the_pick(self, pod_client, kube_server, monkeypatch, path):
+        self._cluster(monkeypatch)
+        response = pod_client.get(f"/deployment-pods/{kube_server}{path}?namespace=checkout")
+        assert response.status_code == 200, response.data[:300]
+        html = response.data.decode()
+        assert '<option value="">All namespaces</option>' in html
+        assert '<option value="apps" >apps</option>' in html
+        assert '<option value="checkout" selected>checkout</option>' in html
+        assert f'href="/deployment-pods/{kube_server}/secrets?namespace=checkout"' in html
+
+    def test_cluster_wide_pages_have_no_picker_but_keep_the_pick(self, pod_client, kube_server, monkeypatch):
+        self._cluster(monkeypatch)
+        response = pod_client.get(f"/deployment-pods/{kube_server}/resources/nodes?namespace=checkout")
+        html = response.data.decode()
+        assert 'id="cluster-namespace"' not in html
+        assert f'href="/deployment-pods/{kube_server}?namespace=checkout"' in html
+
+    def test_unknown_namespace_still_shows_as_picked(self, pod_client, kube_server, monkeypatch):
+        self._cluster(monkeypatch)
+        response = pod_client.get(f"/deployment-pods/{kube_server}?namespace=gone")
+        assert b'<option value="gone" selected>gone</option>' in response.data
+
+    def test_namespace_column_only_for_all_namespaces(self, pod_client, kube_server, monkeypatch):
+        self._cluster(monkeypatch)
+        assert b"<th>Namespace</th>" in pod_client.get(f"/deployment-pods/{kube_server}").data
+        assert b"<th>Namespace</th>" not in pod_client.get(f"/deployment-pods/{kube_server}?namespace=checkout").data

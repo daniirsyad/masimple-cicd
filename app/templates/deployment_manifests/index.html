@@ -1,4 +1,4 @@
-{% extends "base.html" %} {% from "partials/_macros.html" import delete_impact, list_search, more_menu %} {% block title %}Deployment Manifests -
+{% extends "base.html" %} {% from "partials/_macros.html" import delete_impact, file_drop, list_search, more_menu %} {% block title %}Deployment Manifests -
 MASIMPLE CICD{% endblock %}
 {% block content %}
 <span id="deployment-manifests-page" data-csrf="{{ csrf_token() }}" class="hidden"></span>
@@ -371,16 +371,21 @@ MASIMPLE CICD{% endblock %}
   </div>
   <div class="{{ upload_class }} sm:col-span-2">
     {{ form.helm_chart_file.label(class="label text-sm") }}
-    {{ form.helm_chart_file(class="helm-chart-file-input file-input file-input-bordered file-input-sm w-full", accept=".tgz,.tar.gz,.zip,application/gzip,application/zip") }}
+    {{ file_drop(form.helm_chart_file, "Drop a new chart file here", ".tgz or .zip", ".tgz,.tar.gz,.zip,application/gzip,application/zip", 10, "helm-chart-file-input") }}
     {% for error in form.helm_chart_file.errors %}
     <p class="text-error text-sm">{{ error }}</p>
     {% endfor %}
     <p class="mt-1 text-xs text-base-content/60">
       Optional: a file chosen here is added to the uploaded charts and deployed instead of the one picked above.
-      Make a .tgz with <code>helm package &lt;chart-folder&gt;</code>, or zip the chart's folder (the one with
-      Chart.yaml); a .zip is turned into a .tgz when it's uploaded. If the chart has dependencies, run
-      <code>helm dependency update</code> first so they're packaged inside. Up to 10 MB.
     </p>
+    <details class="mt-1 text-xs text-base-content/60">
+      <summary class="cursor-pointer">How do I make a chart file?</summary>
+      <p class="mt-1">
+        Run <code>helm package &lt;chart-folder&gt;</code>, or zip the folder that holds Chart.yaml (a .zip is turned
+        into a .tgz when it's uploaded). If the chart has dependencies, run <code>helm dependency update</code> first so
+        they're packaged inside.
+      </p>
+    </details>
   </div>
 
   {{ helm_field(form.helm_release_name, "Lowercase letters, numbers and dashes. Can't be changed while deployed.", placeholder="checkout-api") }}

@@ -166,6 +166,7 @@ def list_pods(server_id):
         server=server,
         pods=pods,
         namespace=namespace,
+        namespace_options=_namespace_choices(server),
         error=error,
         resource_kinds=RESOURCE_KINDS,
     )
@@ -309,6 +310,7 @@ def list_resources(server_id, kind):
         resources=resources,
         namespace=namespace,
         error=error,
+        **({"namespace_options": _namespace_choices(server)} if config["namespaced"] else {}),
     )
 
 
@@ -651,6 +653,7 @@ def _render_secrets(
 
     return render_template(
         "deployment_pods/secrets.html",
+        namespace_options=[name for name, _ in choice_pairs],
         server=server,
         rows=rows,
         namespace_filter=namespace_filter,
@@ -903,6 +906,7 @@ def _render_configmaps(server, namespace_filter="", create_form=None, open_modal
 
     return render_template(
         "deployment_pods/configmaps.html",
+        namespace_options=[name for name, _ in choice_pairs],
         server=server,
         rows=rows,
         namespace_filter=namespace_filter,
@@ -1140,6 +1144,7 @@ def _render_ingresses(
 
     return render_template(
         "deployment_pods/ingresses.html",
+        namespace_options=[name for name, _ in choice_pairs],
         server=server,
         rows=rows,
         namespace_filter=namespace_filter,
@@ -1487,6 +1492,7 @@ def _render_network_policies(
 
     return render_template(
         "deployment_pods/network_policies.html",
+        namespace_options=[name for name, _ in choice_pairs],
         server=server,
         rows=rows,
         namespace_filter=namespace_filter,
@@ -1708,6 +1714,7 @@ def _render_workloads(server, namespace_filter=""):
         server=server,
         rows=rows,
         namespace_filter=namespace_filter,
+        namespace_options=_namespace_choices(server),
         error=error,
         resource_kinds=RESOURCE_KINDS,
     )

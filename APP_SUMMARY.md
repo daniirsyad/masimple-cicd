@@ -68,7 +68,8 @@ MASIMPLE CICD is an internal Flask web app with four halves:
    registered Kubernetes server: full add/edit/delete for Namespaces,
    Secrets, ConfigMaps, Ingress, and Network Policies (the last two via a
    Form-or-raw-YAML dual-mode editor), read-only list+describe for Nodes,
-   Services, PVs, and PVCs. Pod logs stream live over Server-Sent Events
+   Services, PVs, and PVCs; a namespace dropdown above the tabs filters
+   every namespaced tab and is kept when switching tabs. Pod logs stream live over Server-Sent Events
    (`kubectl logs -f` under the hood); everything else "live" in this app is
    still plain interval polling. A standalone **YAML Generator**
    (`/yaml-generator`) builds Deployment/Service/ConfigMap/Secret/Ingress/
@@ -97,7 +98,7 @@ different roles) — not a SaaS product with per-customer isolation.
 | Auth | Flask-Login (session-based) + Flask-WTF (CSRF) + Werkzeug password hashing |
 | Frontend | Jinja2 + Tailwind CSS 3 + daisyUI 4 — **no JS framework**; vanilla JS per page, vendored SortableJS for drag-and-drop. Vendored htmx (`hx-boost` on `<body>`) loads every link/form in the background and swaps `<body>`, so the app navigates like an SPA while every page stays server-rendered; page scripts follow the lifecycle helpers in `app/static/js/page.js` (`onPageReady`, `pageInterval`, `pageSignal`, `onPageLeave`, `refreshPage`). `app/static/js/loading.js` gives every submit button a spinner (and disables it) while its request runs, shows a top progress bar for any request over 300ms, and offers `setBusy`/`showLoading` to fetch-driven buttons |
 | Background work | Python `threading`/`queue`: independent worker threads (one for builds, one for deploys, one deploy live-status poller, one workflow orchestrator, one Telegram bot long-poller, one Discord Gateway WebSocket connection), no Celery/Redis. In Docker/k8s they run in their own process (`worker.py`, web has `RUN_WORKERS=0`); `flask run` still runs them in-process |
-| Deployment (of MASIMPLE CICD itself) | Docker (multi-stage: Node build for CSS, then Python/gunicorn `--worker-class gthread --threads 8`), Docker Compose (`web` + `worker` + `db`; k8s: `web` + `worker` containers in one pod) |
+| Deployment (of MASIMPLE CICD itself) | Docker (multi-stage: Node build for CSS, then Python/gunicorn `--worker-class gthread --threads 8`), Docker Compose (`web` + `worker` + `db`); Kubernetes via the Helm chart `helm/masimple-cicd/` or the plain manifests in `k8s/` (`web` + `worker` containers in one pod) |
 | Git integration | GitPython, provider-abstracted (`GitProvider` → `GitHubProvider`) |
 | Registry integration | docker-py, provider-abstracted (`RegistryProvider` → `DockerHubProvider`/`GHCRProvider`/`HarborProvider`/`ECRProvider`, all implemented) |
 | Image builds | provider-abstracted (`BuildEngine`): `"docker"` shells out to `docker buildx build` against a Docker/Podman-API daemon: a mounted socket, or a remote one set via `SystemConfig.docker_host` on `/config` (`tcp://`/`ssh://`/`unix://`; blank falls back to the `DOCKER_HOST` env var; "Test Connection" button pings it; a collapsible full-width guide below the form (linked from the field; field and guide only shown while Docker is the selected engine) generates the openssl/`daemon.json`/firewall/`kubectl` commands to set a remote host up for TLS on 2376, filled from the typed host); `"kaniko"` (re-enabled this session — see SESSION_START.md) launches `kaniko-executor` as its own short-lived Kubernetes Job in the app's own namespace instead, for clusters (e.g. CRI-O-backed) with no Docker-compatible socket to mount at all |

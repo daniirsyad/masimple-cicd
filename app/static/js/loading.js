@@ -107,4 +107,28 @@
       }
     }
   });
+
+  // Cluster pages (deployment_pods/_nav.html): a tab click or a namespace
+  // change keeps the header and tabs and shows the spinner in the panel
+  // until the new page swaps in. The request carries X-Spinner-Shown, so the
+  // server skips its own loading page.
+  document.addEventListener("htmx:beforeRequest", (event) => {
+    const elt = event.detail.elt;
+    const panel = document.getElementById("cluster-panel");
+    if (!panel || !(elt instanceof Element)) return;
+    const tab = elt.closest(".cluster-tab");
+    if (!tab && !elt.matches(".cluster-namespace-form")) return;
+    if (tab) {
+      document.querySelectorAll(".cluster-tab.tab-active").forEach((t) => t.classList.remove("tab-active"));
+      tab.classList.add("tab-active");
+    }
+    const message = (tab || document.querySelector(".cluster-tab.tab-active"))?.dataset.clusterLoading || "Loading...";
+    const status = document.createElement("div");
+    status.className = "card-body flex-row items-center justify-center gap-2 py-16 text-sm text-base-content/70";
+    status.setAttribute("role", "status");
+    status.append(spinner(), message);
+    status.firstChild.classList.replace("loading-xs", "loading-md");
+    panel.setAttribute("aria-busy", "true");
+    panel.replaceChildren(status);
+  });
 })();

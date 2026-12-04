@@ -7,33 +7,19 @@
 </div>
 {% include "deployment_pods/_nav.html" %}
 
-<div class="card mt-4 bg-base-100 shadow-sm">
+<div id="cluster-panel" class="card mt-4 bg-base-100 shadow-sm">
   <div class="card-body p-4">
-    <form method="get" class="flex flex-wrap items-end gap-2">
-      <div>
-        <label class="label text-sm">Namespace</label>
-        <input
-          type="text"
-          name="namespace"
-          value="{{ namespace }}"
-          placeholder="all namespaces"
-          class="input input-bordered input-sm"
-        />
-      </div>
-      <button type="submit" class="btn btn-sm btn-primary">Filter</button>
-    </form>
-
     {% if error %}
-    <div class="alert alert-error mt-4 text-sm">{{ error }}</div>
+    <div class="alert alert-error text-sm">{{ error }}</div>
     {% elif not pods %}
-    <p class="mt-4 text-sm text-base-content/60">No pods found{{ ' in namespace "' ~ namespace ~ '"' if namespace }}.</p>
+    <p class="text-sm text-base-content/60">No pods found{{ ' in namespace "' ~ namespace ~ '"' if namespace }}.</p>
     {% else %}
-    <div class="mt-4 overflow-x-auto">
+    <div class="overflow-x-auto">
       <table class="table table-sm">
         <thead>
           <tr>
             <th>Name</th>
-            <th>Namespace</th>
+            {% if not namespace %}<th>Namespace</th>{% endif %}
             <th>Status</th>
             <th>Ready</th>
             <th>Restarts</th>
@@ -45,7 +31,7 @@
           {% for pod in pods %}
           <tr>
             <td>{{ pod.name }}</td>
-            <td>{{ pod.namespace }}</td>
+            {% if not namespace %}<td>{{ pod.namespace }}</td>{% endif %}
             <td>
               <span
                 class="badge badge-sm {{

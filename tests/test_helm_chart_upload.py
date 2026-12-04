@@ -397,6 +397,9 @@ class TestHelmChartsPage:
             assert HelmChartUpload.query.count() == 1
         html = client.get("/helm-charts/").get_data(as_text=True)
         assert "web 1.0.0" in html and "No manifests" in html
+        # The upload dialog's file field is a drop area around the real input.
+        assert 'class="file-drop"' in html and 'data-max-bytes="10485760"' in html
+        assert 'name="chart_file"' in html
 
     @staticmethod
     def _store(app, chart_bytes):
