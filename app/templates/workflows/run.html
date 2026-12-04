@@ -18,10 +18,44 @@
   </div>
   <span
     id="run-status-badge"
-    class="badge {{ 'badge-success' if run.status == 'success' else 'badge-error' if run.status in ('failed', 'completed_with_failures') else 'badge-info' }}"
+    class="badge {{ 'badge-success' if run.status == 'success' else 'badge-error' if run.status in ('failed', 'completed_with_failures') else 'badge-ghost' if run.status in ('waiting', 'skipped') else 'badge-info' }}"
     >{{ run.status|status_word }}</span
   >
 </div>
+
+{% if run.status == 'waiting' %}
+<div role="status" class="alert mt-4 text-sm">
+  <span>
+    Waiting its turn. It starts when
+    {% if run.after_run %}<a class="link" href="{{ url_for('workflows.view_run', run_id=run.after_run.id) }}">{{ run.after_run.workflow_label }}</a>{% else %}the run before it{% endif %}
+    finishes{{ '.' if run.sequence_on_failure == 'continue' else ', if that one succeeds.' }}
+  </span>
+</div>
+{% elif run.status == 'skipped' %}
+<div class="alert mt-4 text-sm">{{ run.skipped_reason or "Skipped." }} It never started.</div>
+{% endif %}
+
+{% if sequence_runs %}
+<div class="card mt-4 bg-base-100 shadow-sm">
+  <div class="card-body p-4">
+    <h2 class="card-title text-base">Run in order</h2>
+    <p class="text-sm text-base-content/60">
+      {{ sequence_runs|length }} workflows started with one click, one after another.
+      {{ 'If one failed, the rest were to keep going.' if run.sequence_on_failure == 'continue' else 'If one fails, the rest are skipped.' }}
+    </p>
+    <ol class="mt-2 flex flex-col gap-1">
+      {% for item in sequence_runs %}
+      <li class="flex items-center gap-3 rounded-lg px-2 py-1.5 text-sm {{ 'bg-primary/10 font-semibold' if item.id == run.id else '' }}">
+        <span class="badge badge-sm {{ 'badge-primary' if item.id == run.id else 'badge-ghost' }}">{{ loop.index }}</span>
+        {% if item.id == run.id %}<span class="flex-1">{{ item.workflow_label }}</span>
+        {% else %}<a class="link-hover flex-1" href="{{ url_for('workflows.view_run', run_id=item.id) }}">{{ item.workflow_label }}</a>{% endif %}
+        <span class="text-base-content/70">{{ item.status|status_word }}</span>
+      </li>
+      {% endfor %}
+    </ol>
+  </div>
+</div>
+{% endif %}
 
 {% set review_step_run = step_runs|selectattr('status', 'equalto', 'awaiting_review')|first %}
 {% if review_step_run and current_user.has_permission("workflow.run") %}
@@ -32,6 +66,7 @@
   id="workflow-run-page"
   data-status-url="{{ url_for('workflows.run_status', run_id=run.id) }}"
   data-has-awaiting-review="{{ 'true' if review_step_run else 'false' }}"
+  data-initial-status="{{ run.status }}"
   class="card mt-4 bg-base-100 shadow-sm"
 >
   <div class="card-body p-4">

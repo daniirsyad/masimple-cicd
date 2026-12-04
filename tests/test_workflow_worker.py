@@ -499,3 +499,96 @@ class TestPollLoopHandlesATickException:
         # of the explicit call below it — assert the explicit call happened
         # (rollback, then remove) rather than an exact call count.
         assert calls[:2] == ["rollback", "remove"]
+
+
+class TestRunInOrderSequence:
+    """enqueue_workflow_sequence + _release_waiting_runs: one click, several
+    workflows, each starting when the one before it finishes."""
+
+    @staticmethod
+    def _workflows(count=3):
+        workflows = []
+        for index in range(count):
+            workflow = Workflow(name=f"wf{index}")
+            db.session.add(workflow)
+            db.session.flush()
+            _make_deploy_step(workflow, [_make_manifest(name=f"m{index}")])
+            workflows.append(workflow)
+        db.session.commit()
+        return workflows
+
+    @staticmethod
+    def _finish(run, status):
+        run.status = status
+        db.session.commit()
+
+    def test_runs_are_created_in_order_and_only_the_first_is_queued(self, app):
+        from app.services.workflow.worker import enqueue_workflow_sequence
+
+        with app.app_context():
+            runs = enqueue_workflow_sequence(self._workflows(), triggered_by=None)
+            assert [r.status for r in runs] == ["queued", "waiting", "waiting"]
+            assert [r.sequence_position for r in runs] == [0, 1, 2]
+            assert runs[1].after_run_id == runs[0].id and runs[2].after_run_id == runs[1].id
+            assert len({r.sequence_id for r in runs}) == 1
+
+    def test_next_waits_until_the_one_before_succeeds(self, app):
+        from app.services.workflow.worker import enqueue_workflow_sequence
+
+        with app.app_context():
+            first, second, third = enqueue_workflow_sequence(self._workflows(), triggered_by=None)
+            _tick(app)
+            for run in (first, second, third):
+                db.session.refresh(run)
+            assert first.status == "running" and second.status == "waiting"
+
+            self._finish(first, "success")
+            _tick(app)
+            db.session.refresh(second)
+            db.session.refresh(third)
+            assert second.status == "running"
+            assert third.status == "waiting"
+
+    def test_a_failure_skips_the_rest_when_set_to_stop(self, app):
+        from app.services.workflow.worker import enqueue_workflow_sequence
+
+        with app.app_context():
+            first, second, third = enqueue_workflow_sequence(self._workflows(), triggered_by=None)
+            self._finish(first, "failed")
+            _tick(app)
+            _tick(app)
+            db.session.refresh(second)
+            db.session.refresh(third)
+            assert second.status == "skipped" and second.skipped_reason == "Skipped because wf0 didn't succeed."
+            assert third.status == "skipped" and third.skipped_reason == "Skipped because wf1 was skipped."
+
+    def test_a_failure_keeps_going_when_set_to_continue(self, app):
+        from app.services.workflow.worker import enqueue_workflow_sequence
+
+        with app.app_context():
+            first, second, _ = enqueue_workflow_sequence(self._workflows(), triggered_by=None, on_failure="continue")
+            self._finish(first, "completed_with_failures")
+            _tick(app)
+            db.session.refresh(second)
+            assert second.status == "running"
+
+    def test_a_workflow_paused_meanwhile_is_skipped_not_started(self, app):
+        from app.services.workflow.worker import enqueue_workflow_sequence
+
+        with app.app_context():
+            workflows = self._workflows(2)
+            first, second = enqueue_workflow_sequence(workflows, triggered_by=None)
+            workflows[1].is_active = False
+            self._finish(first, "success")
+            _tick(app)
+            db.session.refresh(second)
+            assert second.status == "skipped" and "paused" in second.skipped_reason
+
+    def test_deleting_a_waiting_runs_workflow_skips_it(self, app):
+        from app.services.workflow.worker import enqueue_workflow_sequence, fail_active_runs
+
+        with app.app_context():
+            _, second = enqueue_workflow_sequence(self._workflows(2), triggered_by=None)
+            fail_active_runs([second], "Workflow 'wf1' was deleted.")
+            db.session.commit()
+            assert second.status == "skipped" and second.skipped_reason == "Workflow 'wf1' was deleted."

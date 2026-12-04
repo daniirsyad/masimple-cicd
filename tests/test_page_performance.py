@@ -27,6 +27,9 @@ from app.models import (
     Version,
     VersionDocumentation,
     VersionType,
+    Workflow,
+    WorkflowRun,
+    WorkflowStep,
 )
 from app.utils.setup_status import is_setup_complete
 from app.utils.system_config import get_system_config
@@ -83,12 +86,14 @@ LIST_PAGES = [
     "/documentation/",
     "/permissions/",
     "/menus/",
+    "/workflows/",
 ]
 
 PAGE_CODES = (
     "image.view", "builder.view", "builder.manage", "builder.build", "deployment_manifest.view",
     "deployment_manifest.manage", "deployment.deploy", "documentation.edit", "permission.view",
     "permission.edit", "permission.delete", "menu.view", "menu.edit", "logs.view",
+    "workflow.view", "workflow.run", "workflow.manage",
 )
 
 
@@ -155,6 +160,18 @@ def _add_rows(app, entities, count):
                 helm_chart_version=f"1.0.{n}", helm_release_name=f"h{n}", helm_namespace="apps", helm_chart_upload=chart,
                 target_servers=[DeploymentServer.query.get(entities["server_id"])],
             ))
+
+            # A workflow in its own group with a step and a run-in-order pair
+            # of runs (one waiting on the other), and an ungrouped one.
+            workflow = Workflow(name=f"w{n}", group_name=f"g{n}")
+            db.session.add_all([workflow, Workflow(name=f"u{n}")])
+            db.session.flush()
+            db.session.add(WorkflowStep(workflow_id=workflow.id, order=0, step_type="deploy"))
+            first = WorkflowRun(workflow_id=workflow.id, status="running", sequence_id=workflow.id, sequence_position=0)
+            db.session.add(first)
+            db.session.flush()
+            db.session.add(WorkflowRun(workflow_id=workflow.id, status="waiting", sequence_id=workflow.id,
+                                       sequence_position=1, after_run_id=first.id))
 
             db.session.add(Permission(code=f"extra.p{n}", description="extra"))
             parent = Menu(label=f"Group {n}", order=n)

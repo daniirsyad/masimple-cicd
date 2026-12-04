@@ -83,7 +83,9 @@ MASIMPLE CICD is an internal Flask web app with four halves:
    config, run it with one click, and watch it advance step by step. Never
    duplicates the Image Builder/Deployment modules' own execution — a
    workflow step just enqueues into their existing queues and watches for
-   completion.
+   completion. Workflows sit in free-text groups (one card each on the
+   page), and several can be ticked in order and run with one click: each
+   starts when the one before it finishes ("Run in order").
 
 It's a single-tenant internal tool (one deployment, multiple named users with
 different roles) — not a SaaS product with per-customer isolation.
@@ -378,7 +380,14 @@ backs the forgot-password flow: single-use, 15-minute expiry.
   pair" lookup `/deployment-manifests` runs per manifest x server.
 
 **Workflow module:**
-- `Workflow` — name, description, `is_active`, `allowed_roles` (same
+- `WorkflowRun` run in order: one click on several workflows makes one run
+  each, sharing `sequence_id` (`sequence_position`, `after_run_id`,
+  `sequence_on_failure` stop/continue); all but the first start as
+  `waiting`, and the orchestrator queues each when the run before it
+  finishes (or marks it `skipped` with `skipped_reason`). "Cancel the
+  waiting ones" skips the rest.
+- `Workflow` — name, description, `group_name` (free text, null =
+  Ungrouped), `is_active`, `allowed_roles` (same
   access-gate shape as `Builder`/`DeploymentManifest`: empty means locked to
   `workflow.manage` users only).
 - `WorkflowStep` — one ordered step (`order`, `step_type` `build`/`deploy`,

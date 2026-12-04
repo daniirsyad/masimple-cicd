@@ -25,6 +25,9 @@ class Workflow(db.Model):
     id = db.Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     name = db.Column(db.String, nullable=False)
     description = db.Column(db.Text, nullable=True)
+    # Free-text group shown as one card on the Workflows page, like
+    # Builder.group_name / DeploymentManifest.group_name. Null = Ungrouped.
+    group_name = db.Column(db.String, nullable=True)
     is_active = db.Column(db.Boolean, default=True, nullable=False)
     created_by = db.Column(UUID(as_uuid=True), db.ForeignKey("users.id"), nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)

@@ -27,8 +27,36 @@ Then ask me what to work on next rather than assuming.
 
 ## Current state
 
-- **1304 tests passing** (as of the last full run).
-- **This session's work, part 28**: chart upload drop area and the cluster
+- **1318 tests passing** (as of the last full run).
+- **This session's work, part 29**: workflow groups and "run in order"
+  (asked: "tick by order then click run these only single time, so user no
+  need to wait the workflow to run another workflow" and "workflow
+  grouping"; designed first on a canvas):
+  1. Migration `d4ad15bd415d`: `workflows.group_name`; on `workflow_runs`
+     `sequence_id` (indexed), `sequence_position`, `after_run_id` (FK to
+     itself), `sequence_on_failure`, `skipped_reason`. New run statuses
+     `waiting` and `skipped` (`status_words` + the JS twin).
+  2. `enqueue_workflow_sequence()` makes every run at once (first queued,
+     the rest waiting); `_release_waiting_runs()` runs first in `_tick`
+     (`FOR UPDATE SKIP LOCKED`): queued after a success, or after anything
+     with "keep going"; else skipped ("Skipped because X didn't succeed."),
+     which skips the next ones tick by tick. A workflow paused/emptied
+     meanwhile is skipped. `fail_active_runs` also skips waiting runs.
+  3. Routes: `POST /workflows/run-in-order` (`workflow_ids` in order, all
+     checked first: access, active, has steps; nothing starts if one
+     fails), `POST /workflows/sequences/<id>/cancel`. Index: group cards,
+     round tick buttons (`.wf-pick`, number = run order, kept in
+     sessionStorage across status refreshes), "Pick all" per group, a
+     sticky run bar, a confirm dialog with drag order + "If one fails",
+     a banner per active sequence. Run page shows the sequence and why a
+     run waits or was skipped. Group field (datalist) on create/edit.
+  4. Index queries no longer grow per workflow (latest run by DISTINCT ON,
+     grouped step counts, roles selectinload); `/workflows/` added to
+     `LIST_PAGES`. Checked in headless Chromium on a seeded test DB.
+  5. Gotcha found: htmx's settle step puts back the server-rendered
+     attributes of any element whose id is on both pages, undoing JS class
+     changes after `refreshPage()`; the run bar has no id for that reason.
+- **Prior session's work, part 28**: chart upload drop area and the cluster
   pages' namespace picker (asked: "improve upload chart UI, better to use
   dropfile" and "filter by selection namespace"; designed first on a canvas,
   then "make sure the loading is in here when click the tab menu"):
@@ -50,7 +78,7 @@ Then ask me what to work on next rather than assuming.
   4. Checked in headless Chromium against the dev app (drop, wrong type,
      11 MB file, tab spinner, namespace pick). New tests in
      `TestNamespacePicker` and the Helm Charts page test.
-- **Prior session's work, part 27**: Helm chart for MASIMPLE CICD itself
+- **Earlier session's work, part 27**: Helm chart for MASIMPLE CICD itself
   (asked: "help me to create the helm chart"; picked "chart for MASIMPLE
   CICD" over a chart for another app):
   1. `helm/masimple-cicd/` mirrors `k8s/deployment.yaml` +

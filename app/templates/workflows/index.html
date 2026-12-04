@@ -24,32 +24,80 @@ MASIMPLE CICD{% endblock %} {% block content %}
   </div>
 </div>
 <p class="mt-1 text-sm text-base-content/60">
-  An ordered sequence of existing Builders/Manifests, run one step at a time — build a batch, then deploy it, then
-  deploy again elsewhere, in whatever order you define.
+  Each workflow runs its build and deploy steps one at a time. To run several, tick them in the order they should
+  run, then run them with one click: each starts when the one before it finishes.
 </p>
 
-{% if workflows %}{{ list_search("#workflow-lists", "workflows", "name or description") }}{% endif %}
+{% set can_run = current_user.has_permission("workflow.run") %}
+{% for sequence in active_sequences %}
+<div role="status" class="mt-4 flex flex-wrap items-center gap-3 rounded-box bg-primary/10 px-4 py-3 text-sm">
+  <span class="loading loading-spinner loading-sm text-primary" aria-hidden="true"></span>
+  <div class="min-w-0 flex-1">
+    <span class="font-semibold">Running {{ sequence.runs|length }} workflows in order.</span>
+    {% if sequence.current %}
+    <a class="link" href="{{ url_for('workflows.view_run', run_id=sequence.current.id) }}">{{ sequence.current.workflow_label }}</a>
+    is {{ 'running' if sequence.current.status == 'running' else 'about to start' }}{{ ';' if sequence.waiting else '.' }}
+    {% endif %}
+    {% if sequence.waiting %}{{ sequence.waiting }} waiting.{% endif %}
+  </div>
+  {% if can_run and sequence.waiting %}
+  <form method="POST" action="{{ url_for('workflows.cancel_sequence', sequence_id=sequence.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <button type="submit" class="btn btn-sm btn-outline">Cancel the waiting ones</button>
+  </form>
+  {% endif %}
+</div>
+{% endfor %}
 
-<div id="workflow-lists" class="card mt-4 bg-base-100 shadow-sm" data-search-card="">
-  <div class="card-body p-4">
-    {% if workflows %}
-    <div>
+{% if workflows %}{{ list_search("#workflow-lists", "workflows", "name, group or description") }}{% endif %}
+
+<div id="workflow-lists">
+  {% for group_name, group_workflows in groups %}
+  <div class="workflow-group card mt-4 bg-base-100 shadow-sm" data-search-card="{{ (group_name or '')|lower }}">
+    <div class="card-body p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="flex items-baseline gap-2 text-lg font-bold">
+          {{ group_name or "Ungrouped" }}
+          <span class="text-sm font-normal text-base-content/60"
+            >{{ group_workflows|length }} workflow{{ '' if group_workflows|length == 1 else 's' }}</span
+          >
+        </h2>
+        {% if can_run and group_workflows|length > 1 %}
+        <button type="button" class="wf-pick-group btn btn-ghost btn-sm text-primary">Pick all</button>
+        {% endif %}
+      </div>
       <table class="table entry-table">
-        <thead>
+        <thead class="sr-only">
           <tr>
+            {% if can_run %}<th>Pick</th>{% endif %}
             <th>Workflow</th>
-            <th class="w-1">Last run</th>
-            <th class="w-1"><span class="sr-only">Actions</span></th>
+            <th>Last run</th>
+            <th>Actions</th>
           </tr>
         </thead>
         <tbody>
-          {% for workflow in workflows %}
-          {% set step_count = workflow.steps.count() %}
+          {% for workflow in group_workflows %}
+          {% set step_count = step_counts.get(workflow.id, 0) %}
           {% set last_run = latest_runs.get(workflow.id) %}
+          {% set runnable = workflow.is_active and step_count %}
           <tr
-            class="entry-row {{ 'entry-rail-warning' if not step_count else (rail_class(last_run.status) if last_run else '') }}"
-            data-search="{{ [workflow.name, workflow.description]|select|join(' ')|lower }}"
+            class="entry-row {{ 'entry-rail-warning' if not step_count else (rail_class(last_run.status) if last_run and last_run.status != 'waiting' else '') }}"
+            data-search="{{ [workflow.name, workflow.group_name, workflow.description]|select|join(' ')|lower }}"
           >
+            {% if can_run %}
+            <td class="w-1 pr-0">
+              {% if runnable %}
+              <button
+                type="button"
+                class="wf-pick"
+                data-workflow-id="{{ workflow.id }}"
+                data-name="{{ workflow.name }}"
+                aria-pressed="false"
+                aria-label="Tick {{ workflow.name }} to add it to the run order"
+              ></button>
+              {% endif %}
+            </td>
+            {% endif %}
             <td class="min-w-0">
               <a class="link-hover text-[0.9375rem] font-semibold" href="{{ url_for('workflows.view_workflow', workflow_id=workflow.id) }}"
                 >{{ workflow.name }}</a
@@ -60,13 +108,17 @@ MASIMPLE CICD{% endblock %} {% block content %}
               <div class="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-base-content/60">
                 {% if step_count %}<span>{{ step_count }} step{{ '' if step_count == 1 else 's' }}</span
                 >{% else %}<span class="text-warning">No steps yet. Open it to add one.</span>{% endif %}
-                {% if not workflow.is_active %}<span class="text-warning">Paused, so it can't be run</span>{% endif %}
                 <span>{{ workflow.allowed_roles|map(attribute='name')|join(', ') ~ ' can run it' if workflow.allowed_roles else 'Admins only' }}</span>
               </div>
             </td>
             <td class="whitespace-nowrap">
-              {% if last_run %}
-              {% set kind = 'success' if last_run.status == 'success' else ('busy' if last_run.status in ('running', 'queued') else ('warning' if last_run.status == 'awaiting_review' else 'error')) %}
+              {% if last_run and last_run.status == 'waiting' %}
+              {% call status_line("none", "Waiting its turn") %}
+              starts after
+              {% if last_run.after_run %}<a class="link" href="{{ url_for('workflows.view_run', run_id=last_run.after_run.id) }}">{{ last_run.after_run.workflow_label }}</a>{% endif %}
+              {% endcall %}
+              {% elif last_run %}
+              {% set kind = 'success' if last_run.status == 'success' else ('busy' if last_run.status in ('running', 'queued') else ('none' if last_run.status == 'skipped' else 'error')) %}
               {% call status_line(kind, last_run.status|status_word, last_run.created_at) %}
               — <a class="link" href="{{ url_for('workflows.view_run', run_id=last_run.id) }}">see the run</a>
               {% endcall %}
@@ -76,14 +128,14 @@ MASIMPLE CICD{% endblock %} {% block content %}
             </td>
             <td>
               <div class="flex items-center justify-end gap-1">
-                {% if current_user.has_permission("workflow.run") %}
+                {% if can_run %}
                 <form method="POST" action="{{ url_for('workflows.run_workflow', workflow_id=workflow.id) }}">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
                   <button
                     type="submit"
-                    class="btn btn-sm btn-primary"
-                    {{ 'disabled' if (not workflow.is_active or step_count == 0) else '' }}
-                    title="{{ 'It is paused. Edit it to make it active.' if not workflow.is_active else ('Add a step first.' if step_count == 0 else 'Run ' ~ workflow.name) }}"
+                    class="btn btn-sm"
+                    {{ 'disabled' if not runnable else '' }}
+                    title="{{ 'Add a step first.' if not step_count else 'Run ' ~ workflow.name ~ ' now, on its own' }}"
                   >
                     Run
                   </button>
@@ -97,11 +149,57 @@ MASIMPLE CICD{% endblock %} {% block content %}
         </tbody>
       </table>
     </div>
-    {% else %}
-    <p class="text-sm text-base-content/60">No workflows yet.</p>
-    {% endif %}
   </div>
+  {% else %}
+  <div class="card mt-4 bg-base-100 shadow-sm">
+    <div class="card-body p-4"><p class="text-sm text-base-content/60">No workflows yet.</p></div>
+  </div>
+  {% endfor %}
 </div>
+
+{% if can_run %}
+{# Shown by workflows.js once a workflow is ticked. No id on purpose: htmx's settle
+   step would put back its server-rendered class (hidden) after a refresh. #}
+<div class="wf-run-bar hidden" role="region" aria-label="Picked workflows">
+  <span class="whitespace-nowrap text-sm font-semibold">Run order</span>
+  <ol id="wf-run-bar-list" class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5"></ol>
+  <button type="button" id="wf-run-bar-clear" class="btn btn-ghost btn-sm text-neutral-content">Clear</button>
+  <button type="button" id="wf-run-bar-run" class="btn btn-primary btn-sm">Run in order</button>
+</div>
+
+<dialog id="run-in-order-modal" class="modal">
+  <div class="modal-box">
+    <h3 id="run-in-order-title" class="text-lg font-bold">Run in order</h3>
+    <p class="mt-1 text-sm text-base-content/70">
+      Each one starts when the one before it finishes. You can leave this page; they keep going.
+    </p>
+    <form method="POST" action="{{ url_for('workflows.run_in_order') }}" class="mt-4 flex flex-col gap-4">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <ol id="run-in-order-list" class="ordered-rows flex flex-col gap-1.5"></ol>
+      <fieldset>
+        <legend class="text-sm font-semibold">If one fails</legend>
+        <label class="mt-2 flex items-center gap-2 text-sm">
+          <input type="radio" name="on_failure" value="stop" class="radio radio-primary radio-sm" checked />
+          Stop, and skip the ones after it
+        </label>
+        <label class="mt-1.5 flex items-center gap-2 text-sm">
+          <input type="radio" name="on_failure" value="continue" class="radio radio-primary radio-sm" />
+          Keep going with the next one
+        </label>
+      </fieldset>
+      <div class="modal-action">
+        <button type="button" class="btn btn-sm" onclick="this.closest('dialog').close()">Cancel</button>
+        <button type="submit" id="run-in-order-submit" class="btn btn-primary btn-sm">Run in order</button>
+      </div>
+    </form>
+  </div>
+  <form method="dialog" class="modal-backdrop"><button>close</button></form>
+</dialog>
+{% endif %}
+
+<datalist id="workflow-group-names">
+  {% for name in group_name_suggestions %}<option value="{{ name }}"></option>{% endfor %}
+</datalist>
 
 {% if current_user.has_permission("workflow.manage") %}
 <dialog id="create-workflow-modal" class="modal">
@@ -118,6 +216,14 @@ MASIMPLE CICD{% endblock %} {% block content %}
       <div>
         {{ create_form.description.label(class="label text-sm") }} {{ create_form.description(class="textarea
         textarea-bordered textarea-sm w-full", rows=2) }}
+      </div>
+      <div>
+        {{ create_form.group_name.label(class="label text-sm") }}
+        {{ create_form.group_name(class="input input-bordered input-sm w-full", list="workflow-group-names", autocomplete="off", placeholder="e.g. Checkout") }}
+        {% for error in create_form.group_name.errors %}
+        <p class="mt-1 text-xs text-error">{{ error }}</p>
+        {% endfor %}
+        <p class="mt-1 text-xs text-base-content/60">Pick an existing group or type a new name. Empty keeps it under Ungrouped.</p>
       </div>
       <label class="label cursor-pointer justify-start gap-2">
         {{ create_form.is_active(class="checkbox checkbox-sm") }}
@@ -143,6 +249,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
 </dialog>
 {% endif %}
 
+<script src="{{ url_for('static', filename='vendor/sortablejs/Sortable.min.js') }}"></script>
 <script src="{{ url_for('static', filename='js/workflows.js') }}"></script>
 <script src="{{ url_for('static', filename='js/list-search.js') }}"></script>
 {% endblock %}

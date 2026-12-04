@@ -10,6 +10,7 @@ trigger or another workflow for either queue's single-flight slot.
 """
 import threading
 import time
+import uuid
 from datetime import datetime
 
 from sqlalchemy.orm import joinedload
@@ -30,6 +31,8 @@ POLL_INTERVAL_SECONDS = 2
 
 BUILD_TERMINAL_STATUSES = {"success", "failed", "partial_failure"}
 DEPLOY_TERMINAL_STATUSES = {"success", "failed", "partial_failure"}
+# A run in one of these hasn't finished yet.
+ACTIVE_RUN_STATUSES = {"waiting", "queued", "running"}
 
 _worker_started = False
 _worker_lock = threading.Lock()
@@ -66,12 +69,75 @@ def enqueue_workflow_run(workflow, triggered_by):
     return run
 
 
+def enqueue_workflow_sequence(workflows, triggered_by, on_failure="stop"):
+    """Run in order: one click, several workflows, one after another. The
+    first run is queued now; each other one is created "waiting" on the run
+    before it, so the whole plan shows in run history straight away and
+    _release_waiting_runs starts each when its turn comes.
+    """
+    sequence_id = uuid.uuid4()
+    runs = []
+    previous = None
+    for position, workflow in enumerate(workflows):
+        run = WorkflowRun(
+            workflow_id=workflow.id,
+            status="queued" if previous is None else "waiting",
+            triggered_by=triggered_by,
+            sequence_id=sequence_id,
+            sequence_position=position,
+            after_run=previous,
+            sequence_on_failure=on_failure,
+        )
+        db.session.add(run)
+        runs.append(run)
+        previous = run
+    db.session.commit()
+    return runs
+
+
+def skip_waiting_runs(runs, reason):
+    """Marks waiting runs as skipped, so they never start."""
+    now = datetime.utcnow()
+    for run in runs:
+        if run.status == "waiting":
+            run.status = "skipped"
+            run.skipped_reason = reason
+            run.finished_at = now
+    db.session.flush()
+
+
+def _release_waiting_runs():
+    """A waiting run starts (becomes queued) once the run before it has
+    finished: always after a success, and after anything else only when the
+    sequence was set to keep going. Otherwise it's skipped, and the runs
+    after it are skipped in turn on the next ticks.
+    """
+    waiting = WorkflowRun.query.filter_by(status="waiting").with_for_update(skip_locked=True).all()
+    for run in waiting:
+        before = run.after_run
+        if before is not None and before.status in ACTIVE_RUN_STATUSES:
+            continue
+        if before is not None and before.status != "success" and run.sequence_on_failure != "continue":
+            what = "was skipped" if before.status == "skipped" else "didn't succeed"
+            skip_waiting_runs([run], f"Skipped because {before.workflow_label} {what}.")
+            continue
+        workflow = run.workflow
+        if workflow is None or not workflow.is_active or workflow.steps.count() == 0:
+            problem = "is paused" if workflow is not None and not workflow.is_active else "has no steps"
+            skip_waiting_runs([run], f"Skipped because this workflow {problem}." if workflow else "Skipped.")
+            continue
+        run.status = "queued"
+    db.session.commit()
+
+
 def fail_active_runs(runs, reason):
     """Stops queued/running/awaiting-review WorkflowRuns whose workflow or
-    current step is being deleted. A build/deploy a step already enqueued
-    keeps running in its own queue; only the run stops advancing.
+    current step is being deleted, and skips its waiting ones. A
+    build/deploy a step already enqueued keeps running in its own queue;
+    only the run stops advancing.
     """
     now = datetime.utcnow()
+    skip_waiting_runs(runs, reason)
     for run in runs:
         if run.status not in ("queued", "running"):
             continue
@@ -362,6 +428,7 @@ def _tick(app):
     on it — by its next tick the row's status has already moved on.
     """
     with app.app_context():
+        _release_waiting_runs()
         queued_runs = WorkflowRun.query.filter_by(status="queued").with_for_update(skip_locked=True).all()
         for run in queued_runs:
             step = _first_step(run.workflow_id)

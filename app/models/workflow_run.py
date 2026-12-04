@@ -22,9 +22,11 @@ class WorkflowRun(db.Model):
     # Null once the Workflow is deleted; workflow_name then keeps its name.
     workflow_id = db.Column(UUID(as_uuid=True), db.ForeignKey("workflows.id"), nullable=True)
     workflow_name = db.Column(db.String, nullable=True)
+    # "waiting" (part of a run-in-order sequence, waits for after_run) /
     # "queued" (not yet started) / "running" / "success" / "failed" /
     # "completed_with_failures" (only reachable via an on_failure="continue"
-    # step — see workflow.worker._advance).
+    # step — see workflow.worker._advance) / "skipped" (a waiting run that
+    # never started; skipped_reason says why).
     status = db.Column(db.String, default="queued", nullable=False)
     triggered_by = db.Column(UUID(as_uuid=True), db.ForeignKey("users.id"), nullable=True)
     current_step_id = db.Column(UUID(as_uuid=True), db.ForeignKey("workflow_steps.id"), nullable=True)
@@ -36,8 +38,18 @@ class WorkflowRun(db.Model):
     started_at = db.Column(db.DateTime, nullable=True)
     finished_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    # Run in order (one click, several workflows): every run of the click
+    # shares sequence_id; each but the first waits for after_run to finish
+    # (workflow.worker._release_waiting_runs). sequence_on_failure is the
+    # click's "If one fails" choice: "stop" skips the rest, "continue" doesn't.
+    sequence_id = db.Column(UUID(as_uuid=True), nullable=True, index=True)
+    sequence_position = db.Column(db.Integer, nullable=True)
+    after_run_id = db.Column(UUID(as_uuid=True), db.ForeignKey("workflow_runs.id"), nullable=True)
+    sequence_on_failure = db.Column(db.String, nullable=True)
+    skipped_reason = db.Column(db.String, nullable=True)
 
     workflow = db.relationship("Workflow", backref=db.backref("runs", lazy="dynamic"))
+    after_run = db.relationship("WorkflowRun", remote_side=[id])
     triggerer = db.relationship("User")
     current_step = db.relationship("WorkflowStep")
 

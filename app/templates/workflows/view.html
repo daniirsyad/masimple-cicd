@@ -156,6 +156,14 @@ workflow.name }} - Workflows - MASIMPLE CICD{% endblock %} {% block content %}
         {{ edit_form.description.label(class="label text-sm") }} {{ edit_form.description(class="textarea
         textarea-bordered textarea-sm w-full", rows=2) }}
       </div>
+      <div>
+        {{ edit_form.group_name.label(class="label text-sm") }}
+        {{ edit_form.group_name(class="input input-bordered input-sm w-full", list="workflow-group-names", autocomplete="off", placeholder="e.g. Checkout") }}
+        {% for error in edit_form.group_name.errors %}
+        <p class="mt-1 text-xs text-error">{{ error }}</p>
+        {% endfor %}
+        <p class="mt-1 text-xs text-base-content/60">Pick an existing group or type a new name. Empty keeps it under Ungrouped.</p>
+      </div>
       <label class="label cursor-pointer justify-start gap-2">
         {{ edit_form.is_active(class="checkbox checkbox-sm") }}
         <span class="label-text">{{ edit_form.is_active.label.text }}</span>
@@ -353,6 +361,9 @@ workflow.name }} - Workflows - MASIMPLE CICD{% endblock %} {% block content %}
 </dialog>
 {% endif %}
 
+<datalist id="workflow-group-names">
+  {% for name in group_name_suggestions %}<option value="{{ name }}"></option>{% endfor %}
+</datalist>
 <script src="{{ url_for('static', filename='vendor/sortablejs/Sortable.min.js') }}"></script>
 <script src="{{ url_for('static', filename='js/workflows.js') }}"></script>
 {% endblock %}

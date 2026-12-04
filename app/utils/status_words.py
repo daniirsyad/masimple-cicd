@@ -7,6 +7,7 @@ STATUS_WORDS = {
     "completed_with_failures": "Finished with failures",
     "running": "Running",
     "queued": "Queued",
+    "waiting": "Waiting its turn",
     "skipped": "Skipped",
     "awaiting_review": "Waiting for review",
 }

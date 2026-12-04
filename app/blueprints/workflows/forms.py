@@ -14,6 +14,7 @@ class MultiCheckboxField(SelectMultipleField):
 class WorkflowForm(FlaskForm):
     name = StringField("Name", validators=[DataRequired(), Length(max=120)])
     description = TextAreaField("Description (optional)", validators=[Optional()])
+    group_name = StringField("Group (optional)", validators=[Optional(), Length(max=120)])
     is_active = BooleanField("Active (inactive workflows can't be run)", default=True)
     allowed_role_ids = MultiCheckboxField(
         "Allowed Roles (leave empty to restrict to workflow.manage users only)", validators=[Optional()]

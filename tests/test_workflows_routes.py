@@ -1083,3 +1083,97 @@ class TestBuilderDeleteGuardedByWorkflowReference:
         with app.app_context():
             assert Builder.query.get(builder_id) is None
             assert WorkflowStep.query.get(step_id).selected_builders == []
+
+
+def _runnable_workflow(name, group_name=None, is_active=True):
+    workflow = Workflow(name=name, group_name=group_name, is_active=is_active)
+    db.session.add(workflow)
+    db.session.flush()
+    step = WorkflowStep(workflow_id=workflow.id, order=0, step_type="deploy", on_failure="stop")
+    db.session.add(step)
+    db.session.flush()
+    step.selected_manifests = [_make_manifest(name=f"m-{name}")]
+    db.session.commit()
+    return workflow.id
+
+
+class TestGroups:
+    def test_index_shows_one_card_per_group_ungrouped_last(self, workflow_client, app):
+        with app.app_context():
+            _runnable_workflow("Deploy pay", group_name="Payments")
+            _runnable_workflow("Build checkout", group_name="Checkout")
+            _runnable_workflow("Cleanup")
+        html = workflow_client.get("/workflows/").get_data(as_text=True)
+        assert html.index(">\n          Checkout") < html.index(">\n          Payments") < html.index("Ungrouped")
+        assert html.count('class="workflow-group card') == 3
+        assert '<option value="Checkout"></option>' in html
+
+    def test_create_and_edit_save_the_group(self, workflow_client, app):
+        workflow_client.post("/workflows/create", data={"create-workflow-name": "wf", "create-workflow-group_name": " Ops "})
+        with app.app_context():
+            workflow = Workflow.query.filter_by(name="wf").one()
+            assert workflow.group_name == "Ops"
+            workflow_id = workflow.id
+        workflow_client.post(f"/workflows/{workflow_id}/edit", data={"name": "wf", "group_name": "", "is_active": "y"})
+        with app.app_context():
+            assert db.session.get(Workflow, workflow_id).group_name is None
+
+
+class TestRunInOrder:
+    def test_creates_the_runs_in_the_posted_order(self, workflow_client, app):
+        with app.app_context():
+            ids = [_runnable_workflow(name) for name in ("a", "b", "c")]
+        order = [ids[2], ids[0], ids[1]]
+        response = workflow_client.post(
+            "/workflows/run-in-order", data={"workflow_ids": [str(i) for i in order], "on_failure": "continue"}
+        )
+        assert response.status_code == 302
+        with app.app_context():
+            runs = WorkflowRun.query.order_by(WorkflowRun.sequence_position).all()
+            assert [r.workflow_id for r in runs] == order
+            assert [r.status for r in runs] == ["queued", "waiting", "waiting"]
+            assert {r.sequence_on_failure for r in runs} == {"continue"}
+        html = workflow_client.get("/workflows/").get_data(as_text=True)
+        assert "Running 3 workflows in order." in html and "Cancel the waiting ones" in html
+        assert "Waiting its turn" in html
+
+    def test_a_paused_workflow_starts_nothing(self, workflow_client, app):
+        with app.app_context():
+            ok = _runnable_workflow("ok")
+            paused = _runnable_workflow("paused", is_active=False)
+        response = workflow_client.post(
+            "/workflows/run-in-order", data={"workflow_ids": [str(ok), str(paused)]}, follow_redirects=True
+        )
+        assert "&#39;paused&#39; is paused, so it can&#39;t run. Nothing was started." in response.get_data(as_text=True)
+        with app.app_context():
+            assert WorkflowRun.query.count() == 0
+
+    def test_duplicates_or_nothing_are_refused(self, workflow_client, app):
+        with app.app_context():
+            one = str(_runnable_workflow("one"))
+        workflow_client.post("/workflows/run-in-order", data={"workflow_ids": [one, one]})
+        workflow_client.post("/workflows/run-in-order", data={})
+        with app.app_context():
+            assert WorkflowRun.query.count() == 0
+
+    def test_view_only_user_cannot_run(self, view_only_client, app):
+        with app.app_context():
+            one = str(_runnable_workflow("one"))
+        assert view_only_client.post("/workflows/run-in-order", data={"workflow_ids": [one]}).status_code == 403
+
+    def test_cancel_skips_only_the_waiting_ones(self, workflow_client, app):
+        with app.app_context():
+            ids = [str(_runnable_workflow(name)) for name in ("a", "b")]
+        workflow_client.post("/workflows/run-in-order", data={"workflow_ids": ids})
+        with app.app_context():
+            sequence_id = WorkflowRun.query.first().sequence_id
+        workflow_client.post(f"/workflows/sequences/{sequence_id}/cancel")
+        with app.app_context():
+            statuses = [r.status for r in WorkflowRun.query.order_by(WorkflowRun.sequence_position)]
+            assert statuses == ["queued", "skipped"]
+            skipped = WorkflowRun.query.filter_by(status="skipped").one()
+            assert skipped.skipped_reason == "Cancelled by workflow_test."
+            run_id = skipped.id
+        html = workflow_client.get(f"/workflows/runs/{run_id}").get_data(as_text=True)
+        assert "Cancelled by workflow_test. It never started." in html
+        assert "Run in order" in html
