@@ -30,24 +30,139 @@ onPageReady(() => {
   });
   const editorFor = (textareaId) => editorGetters[textareaId]?.() || null;
 
-  // --- Type switch: Kubernetes YAML vs. Helm chart. The Helm fields and
-  // the "values" wording only show for Helm; the editor stays the same. ---
+  // --- Type switch: Kubernetes YAML vs. Helm chart. The Chart step and the
+  // "values" wording only show for Helm; the editor stays the same. ---
   document.querySelectorAll(".deployment-manifest-form").forEach((form) => {
+    const wizard = setupWizard(form);
     const sync = () => {
       const isHelm = form.querySelector(".manifest-type-input:checked")?.value === "helm";
       form.querySelectorAll(".helm-only").forEach((el) => el.classList.toggle("hidden", !isHelm));
       const label = form.querySelector(".yaml-content-label");
       if (label) label.textContent = isHelm ? "Values (values.yaml)" : "YAML";
+      form.querySelectorAll("[data-step-title-helm]").forEach((step) => {
+        step.dataset.stepTitle = isHelm ? step.dataset.stepTitleHelm : step.dataset.stepTitleYaml;
+      });
+      wizard.render();
     };
     form.querySelectorAll(".manifest-type-input").forEach((input) => input.addEventListener("change", sync));
 
-    const syncChartSource = () => {
-      const isUpload = form.querySelector(".chart-source-input:checked")?.value === "upload";
-      form.querySelectorAll(".chart-repo-only").forEach((el) => el.classList.toggle("hidden", isUpload));
-      form.querySelectorAll(".chart-upload-only").forEach((el) => el.classList.toggle("hidden", !isUpload));
+    // --- Chart step: the URL fields only for "A chart repository URL…", and
+    // for a Git chart, the line saying what it deploys right now. ---
+    const chartSelect = form.querySelector(".manifest-chart-select");
+    const chartStatus = form.querySelector(".git-chart-status");
+    let checkedChart = null;
+    const syncChart = () => {
+      const value = chartSelect?.value || "";
+      form.querySelectorAll(".chart-repo-only").forEach((el) => el.classList.toggle("hidden", value !== "repo"));
+      if (!value.startsWith("git:")) {
+        chartStatus?.classList.add("hidden");
+        return;
+      }
+      // Only checked while the Chart step shows, and once per pick: each check fetches the repository.
+      if (value === checkedChart || chartStatus.closest(".wizard-step")?.hidden || form.querySelector("fieldset[disabled]")) return;
+      checkedChart = value;
+      const ref = chartSelect.options[chartSelect.selectedIndex].dataset.ref;
+      window.GitChart.showBusy(chartStatus, "the chart's repository");
+      window.GitChart.inspect({ chart_id: value.slice(4) }).then((data) => {
+        if (chartSelect.value === value) window.GitChart.showResult(chartStatus, data, ref);
+      });
     };
-    form.querySelectorAll(".chart-source-input").forEach((input) => input.addEventListener("change", syncChartSource));
+    chartSelect?.addEventListener("change", syncChart);
+    form.addEventListener("wizard:step", syncChart);
   });
+
+  // Steps for a new manifest (Back/Next, Save on the last one), tabs for an
+  // existing one (Save always). Built from the form's .wizard-step sections;
+  // the steps that apply follow the type (the Chart step is .helm-only).
+  // Opens on the first step with a server-side error.
+  function setupWizard(form) {
+    const asTabs = form.dataset.wizard === "tabs";
+    const nav = form.querySelector(".wizard-nav");
+    const back = form.querySelector(".wizard-back");
+    const next = form.querySelector(".wizard-next");
+    const save = form.querySelector(".wizard-save");
+    const steps = () => [...form.querySelectorAll(".wizard-step")].filter((step) => !step.classList.contains("hidden"));
+    const hasError = (step) => [...step.querySelectorAll(".text-error")].some((el) => el.textContent.trim() && !el.closest(".hidden"));
+    const firstWithError = () => Math.max(0, steps().findIndex(hasError));
+    let current = firstWithError();
+
+    function go(index) {
+      current = index;
+      render();
+      form.dispatchEvent(new Event("wizard:step"));
+    }
+
+    function render() {
+      const list = steps();
+      current = Math.min(current, list.length - 1);
+      form.querySelectorAll(".wizard-step").forEach((step) => (step.hidden = true));
+      list[current].hidden = false;
+
+      if (asTabs) {
+        const tabs = document.createElement("div");
+        tabs.role = "tablist";
+        tabs.className = "tabs tabs-bordered mb-2";
+        list.forEach((step, index) => {
+          const tab = document.createElement("button");
+          tab.type = "button";
+          tab.role = "tab";
+          tab.className = `tab ${index === current ? "tab-active" : ""}`;
+          tab.setAttribute("aria-selected", index === current ? "true" : "false");
+          tab.textContent = step.dataset.stepTitle;
+          if (hasError(step)) {
+            const dot = document.createElement("span");
+            dot.className = "ml-1 inline-block h-1.5 w-1.5 rounded-full bg-error";
+            dot.title = "Has an error";
+            tab.append(dot);
+          }
+          tab.addEventListener("click", () => go(index));
+          tabs.append(tab);
+        });
+        nav.replaceChildren(tabs);
+        return;
+      }
+
+      const bar = document.createElement("ul");
+      bar.className = "steps mb-2 w-full text-xs";
+      list.forEach((step, index) => {
+        const item = document.createElement("li");
+        item.className = `step ${index <= current ? "step-primary" : ""}`;
+        if (index === current) item.setAttribute("aria-current", "step");
+        item.textContent = step.dataset.stepTitle;
+        bar.append(item);
+      });
+      nav.replaceChildren(bar);
+      const last = current === list.length - 1;
+      back.classList.toggle("hidden", current === 0);
+      next.classList.toggle("hidden", last);
+      save.classList.toggle("hidden", !last);
+    }
+
+    if (!asTabs) {
+      back.addEventListener("click", () => go(current - 1));
+      next.addEventListener("click", () => {
+        const fields = steps()[current].querySelectorAll("input, select, textarea");
+        if ([...fields].every((field) => field.closest(".hidden") || field.reportValidity())) go(current + 1);
+      });
+      // Enter in a field moves on a step, rather than saving half a manifest.
+      form.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" || event.target.tagName !== "INPUT" || save.offsetParent) return;
+        event.preventDefault();
+        next.click();
+      });
+      // A closed New manifest dialog starts over at step 1 next time.
+      form.closest("dialog")?.addEventListener("close", () => go(0));
+    }
+    // The dialog may open later (data-open-modal after a failed save does it right away).
+    const dialog = form.closest("dialog");
+    if (dialog) {
+      new MutationObserver(() => {
+        if (dialog.open) form.dispatchEvent(new Event("wizard:step"));
+      }).observe(dialog, { attributes: true, attributeFilter: ["open"] });
+    }
+    render();
+    return { render };
+  }
 
   document.querySelectorAll(".helm-load-defaults-btn").forEach((btn) => {
     btn.addEventListener("click", async () => {
@@ -63,13 +178,16 @@ onPageReady(() => {
       try {
         // Multipart, so a chart file picked but not saved yet can go along.
         const body = new FormData();
-        const source = form.querySelector(".chart-source-input:checked")?.value || "repo";
+        const chart = form.querySelector(".manifest-chart-select")?.value || "";
+        const file = form.querySelector(".helm-chart-file-input")?.files[0];
+        const source = file ? "upload" : chart.split(":")[0];
         body.append("source", source);
         body.append("manifest_id", btn.dataset.manifestId);
         if (source === "upload") {
-          const file = form.querySelector(".helm-chart-file-input")?.files[0];
           if (file) body.append("chart_file", file);
-          body.append("upload_id", form.querySelector(".helm-chart-upload-id")?.value || "");
+          body.append("upload_id", chart.slice("upload:".length));
+        } else if (source === "git") {
+          body.append("git_chart_id", chart.slice("git:".length));
         } else {
           body.append("repo", field("helm_chart_repo"));
           body.append("name", field("helm_chart_name"));

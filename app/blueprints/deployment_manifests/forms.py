@@ -28,13 +28,13 @@ class DeploymentManifestForm(FlaskForm):
     # Required for "yaml" (checked in validate()); for "helm" it's the
     # release's values file, which may legitimately be empty.
     yaml_content = TextAreaField("YAML", validators=[Optional()])
-    helm_chart_source = RadioField(
-        "Chart source", choices=[("repo", "Chart repository"), ("upload", "Upload a chart")], default="repo"
-    )
-    # Upload source: a new .tgz, or one of the uploaded charts (shared by all
-    # manifests; choices set in routes, checked there with the DB).
-    helm_chart_file = FileField("Upload a new chart file (.tgz or .zip)")
-    helm_chart_upload_id = SelectField("Chart to deploy", choices=[], validate_choice=False)
+    # Which chart: "git:<id>" (a Git chart), "upload:<id>" (an uploaded
+    # chart), "repo" (the URL fields below), or "" (none picked yet). Options
+    # are rendered in the template; checked with the DB in routes.
+    chart = SelectField("Chart", choices=[], validate_choice=False)
+    # Optional: a new .tgz/.zip, stored as an uploaded chart and deployed
+    # instead of whatever `chart` says.
+    helm_chart_file = FileField("Or upload a new chart file (.tgz or .zip)")
     helm_chart_repo = StringField("Chart repository", validators=[Optional(), Length(max=500)])
     helm_chart_name = StringField("Chart name", validators=[Optional(), Length(max=200)])
     helm_chart_version = StringField("Chart version", validators=[Optional(), Length(max=100)])
@@ -71,7 +71,8 @@ class DeploymentManifestForm(FlaskForm):
         valid = super().validate(extra_validators)
         if self.source_type.data == "helm":
             checks = []
-            if self.helm_chart_source.data != "upload":
+            file = self.helm_chart_file.data
+            if self.chart.data == "repo" and not (file and getattr(file, "filename", "")):
                 checks += [
                     (self.helm_chart_repo, "Enter the chart repository (https://... or oci://...).",
                      lambda v: v.startswith(("https://", "http://", "oci://"))),

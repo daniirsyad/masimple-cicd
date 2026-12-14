@@ -48,6 +48,7 @@ def _form(prefix, server_id, **overrides):
         f"{prefix}name": "web",
         f"{prefix}source_type": "helm",
         f"{prefix}yaml_content": "",
+        f"{prefix}chart": "repo",
         f"{prefix}helm_chart_repo": "oci://ghcr.io/org/charts",
         f"{prefix}helm_chart_name": "web",
         f"{prefix}helm_chart_version": "1.2.3",

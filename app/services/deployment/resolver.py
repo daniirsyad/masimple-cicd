@@ -114,5 +114,5 @@ def resolve_manifest(manifest):
         # Part of the version string, so a chart version change counts as an
         # available update and shows in the deploy preview. The space keeps
         # it from ever colliding with a placeholder key.
-        resolved_versions[HELM_CHART_VERSION_KEY] = f"{manifest.helm_chart_name}@{manifest.helm_chart_version}"
+        resolved_versions[HELM_CHART_VERSION_KEY] = f"{manifest.helm_chart_name}@{manifest.chart_version_token}"
     return rendered_yaml, resolved_versions

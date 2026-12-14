@@ -17,6 +17,7 @@ from app.models import (
     DeploymentManifestVersionBinding,
     DeploymentServer,
     HelmChartUpload,
+    HelmGitChart,
     ImageBuild,
     PodCheck,
     PodCheckResult,
@@ -37,6 +38,7 @@ from app.services.deployment.helm import (
     show_values,
     stored_chart_upload,
 )
+from app.services.deployment.helm_git import helm_chart_from_git
 from app.services.deployment.helpers import KUBE_CONNECTION_TYPE
 from app.services.deployment.image_slots import apply_image_slots, find_image_slots
 from app.services.deployment.pod_check import WAIT_CHOICES as POD_CHECK_WAIT_CHOICES
@@ -140,6 +142,38 @@ def _apply_target_servers(manifest, form):
 HELM_FIELDS = ("helm_chart_repo", "helm_chart_name", "helm_chart_version", "helm_release_name", "helm_namespace")
 
 
+def _has_new_chart_file(form):
+    file = form.helm_chart_file.data
+    return bool(file and getattr(file, "filename", ""))
+
+
+def _chart_choice(form):
+    """(source, id) from the form's Chart dropdown: ("git", uuid),
+    ("upload", uuid), ("repo", None), or (None, None) when nothing usable is
+    picked. A new chart file always means "upload" (id None: it's stored on
+    save)."""
+    if _has_new_chart_file(form):
+        return "upload", None
+    value = form.chart.data or ""
+    if value == "repo":
+        return "repo", None
+    kind, _, raw_id = value.partition(":")
+    chart_id = _parse_uuid(raw_id)
+    if kind in ("git", "upload") and chart_id is not None:
+        return kind, chart_id
+    return None, None
+
+
+def _chart_value(manifest):
+    """The Chart dropdown's value for a saved manifest ("" when its chart
+    was deleted, so the form asks for a new one)."""
+    if manifest.helm_chart_source == "git":
+        return f"git:{manifest.helm_git_chart_id}" if manifest.helm_git_chart_id else ""
+    if manifest.helm_chart_source == "upload":
+        return f"upload:{manifest.helm_chart_upload_id}" if manifest.helm_chart_upload_id else ""
+    return "repo"
+
+
 def _apply_helm_fields(manifest, form):
     """Everything but a new chart upload, which needs manifest.id — see
     _apply_chart_upload, called after the flush."""
@@ -148,15 +182,22 @@ def _apply_helm_fields(manifest, form):
         for field in HELM_FIELDS:
             setattr(manifest, field, None)
         manifest.helm_chart_source = "repo"
+        manifest.helm_git_chart = None
         manifest.encrypted_helm_repo_credentials = None
         return
     for field in HELM_FIELDS:
         setattr(manifest, field, (getattr(form, field).data or "").strip())
-    manifest.helm_chart_source = form.helm_chart_source.data
-    if manifest.helm_chart_source == "upload":
-        # Name/version come from the upload being deployed (_apply_chart_upload).
+    source, chart_id = _chart_choice(form)
+    manifest.helm_chart_source = source
+    with db.session.no_autoflush:  # a new manifest isn't in the session yet
+        manifest.helm_git_chart = db.session.get(HelmGitChart, chart_id) if source == "git" else None
+    if source != "repo":
         manifest.helm_chart_repo = None
         manifest.encrypted_helm_repo_credentials = None
+        if source == "git":
+            # The version is whatever Chart.yaml says when it deploys.
+            manifest.helm_chart_name, manifest.helm_chart_version = manifest.helm_git_chart.chart_name, None
+        # Upload: name/version come from the upload (_apply_chart_upload).
         return
     username = (form.helm_repo_username.data or "").strip()
     # A blank password keeps the stored one; clearing the username removes both.
@@ -178,57 +219,59 @@ def _apply_chart_upload(manifest, form):
         info, filename, data = new_upload
         upload = add_chart_upload(data, info, filename)
     else:
-        upload = HelmChartUpload.query.get(_parse_uuid(form.helm_chart_upload_id.data))
+        upload = HelmChartUpload.query.get(_chart_choice(form)[1])
     manifest.helm_chart_upload = upload
     manifest.helm_chart_name, manifest.helm_chart_version = upload.chart_name, upload.chart_version
 
 
-def _chart_upload_choices(uploads=None):
-    """Every uploaded chart, by name then newest first. `uploads`: already
-    loaded, if so."""
-    if uploads is None:
-        uploads = _all_chart_uploads()
-    return [("", "Choose an uploaded chart")] + [
-        (str(upload.id), f"{upload.label} ({upload.filename}, uploaded {upload.uploaded_at:%Y-%m-%d %H:%M} UTC)")
-        for upload in uploads
+def _chart_options():
+    """The Chart dropdown's groups: [(group label, [(value, text, ref), ...])],
+    every Git chart (ref: its branch or tag, for the form's status line) and
+    uploaded chart, then the URL option."""
+    git_charts = HelmGitChart.query.order_by(HelmGitChart.chart_name).all()
+    uploads = HelmChartUpload.query.order_by(HelmChartUpload.chart_name, HelmChartUpload.uploaded_at.desc()).all()
+    return [
+        ("From Git", [
+            (f"git:{chart.id}", f"{chart.chart_name}, from {chart.repository_name}, {chart.where}", chart.git_ref)
+            for chart in git_charts
+        ]),
+        ("Uploaded", [
+            (f"upload:{upload.id}", f"{upload.label} ({upload.filename}, uploaded {upload.uploaded_at:%Y-%m-%d %H:%M} UTC)", "")
+            for upload in uploads
+        ]),
+        ("Other", [("repo", "A chart repository URL…", "")]),
     ]
 
 
-def _all_chart_uploads():
-    return HelmChartUpload.query.order_by(HelmChartUpload.chart_name, HelmChartUpload.uploaded_at.desc()).all()
-
-
-def _check_chart_upload(form):
-    """Upload source: a new file must be a packaged chart, and a version
-    already uploaded can't come back with different contents (a version
-    always means one exact chart). Without a new file, an uploaded chart
-    must be picked. Returns True if there were errors."""
-    file = form.helm_chart_file.data
-    if file and getattr(file, "filename", ""):
+def _check_chart_choice(form):
+    """A new file must be a packaged chart, and a version already uploaded
+    can't come back with different contents (a version always means one
+    exact chart). Without one, the picked chart must exist. Returns True if
+    there were errors."""
+    if _has_new_chart_file(form):
         try:
-            data, info = load_chart_upload(file.read())
+            data, info = load_chart_upload(form.helm_chart_file.data.read())
             stored_chart_upload(info)
         except ChartArchiveError as exc:
             form.helm_chart_file.errors = [*form.helm_chart_file.errors, str(exc)]
             return True
-        form.new_chart_upload = (info, file.filename, data)
+        form.new_chart_upload = (info, form.helm_chart_file.data.filename, data)
         return False
 
-    chosen = _parse_uuid(form.helm_chart_upload_id.data)
-    if chosen is None or HelmChartUpload.query.get(chosen) is None:
-        form.helm_chart_upload_id.errors = [
-            *form.helm_chart_upload_id.errors, "Choose an uploaded chart, or upload a chart file (.tgz or .zip).",
-        ]
-        return True
-    return False
+    source, chart_id = _chart_choice(form)
+    model = {"git": HelmGitChart, "upload": HelmChartUpload}.get(source)
+    if source == "repo" or (model is not None and model.query.get(chart_id) is not None):
+        return False
+    form.chart.errors = [*form.chart.errors, "Choose a chart, or upload a chart file (.tgz or .zip)."]
+    return True
 
 
 def _helm_form_errors(form, manifest=None):
     """Checks that need the database, run after form.validate(). Adds the
     errors to the form and returns True if there were any."""
     has_errors = False
-    if form.source_type.data == "helm" and form.helm_chart_source.data == "upload":
-        has_errors = _check_chart_upload(form) or has_errors
+    if form.source_type.data == "helm":
+        has_errors = _check_chart_choice(form) or has_errors
     if form.source_type.data == "helm":
         selected_ids = {uuid.UUID(sid) for sid in form.server_ids.data}
         not_kube = DeploymentServer.query.filter(
@@ -453,12 +496,11 @@ def _render_index(create_form=None, open_modal=None, invalid_edit=None):
         .options(
             selectinload(DeploymentManifest.target_servers),
             selectinload(DeploymentManifest.allowed_users),
+            selectinload(DeploymentManifest.helm_git_chart),
         )
         .order_by(DeploymentManifest.name)
         .all()
     )
-    chart_choices = _chart_upload_choices()
-    create_form.helm_chart_upload_id.choices = chart_choices
 
     invalid_id, invalid_form = invalid_edit or (None, None)
     edit_forms = {}
@@ -466,7 +508,6 @@ def _render_index(create_form=None, open_modal=None, invalid_edit=None):
         if manifest.id == invalid_id:
             invalid_form.server_ids.choices = _server_choices(manifest.target_servers, active_servers)
             invalid_form.allowed_user_ids.choices = user_choices
-            invalid_form.helm_chart_upload_id.choices = chart_choices
             edit_forms[manifest.id] = invalid_form
         else:
             form = DeploymentManifestForm(obj=manifest, prefix=_edit_prefix(manifest.id))
@@ -475,8 +516,7 @@ def _render_index(create_form=None, open_modal=None, invalid_edit=None):
             form.allowed_user_ids.choices = user_choices
             form.allowed_user_ids.data = [str(user.id) for user in manifest.allowed_users]
             form.helm_repo_username.data = decode_credentials(manifest.encrypted_helm_repo_credentials).get("username", "")
-            form.helm_chart_upload_id.choices = chart_choices
-            form.helm_chart_upload_id.data = str(manifest.helm_chart_upload_id or "")
+            form.chart.data = _chart_value(manifest)
             edit_forms[manifest.id] = form
 
     latest = current_deployments_for([manifest.id for manifest in manifests])
@@ -529,6 +569,7 @@ def _render_index(create_form=None, open_modal=None, invalid_edit=None):
         manifest_bindings=manifest_bindings,
         bindings_by_manifest=bindings_by_manifest,
         builder_successful_builds=_builder_successful_builds(),
+        chart_options=_chart_options(),
         open_modal=open_modal,
     )
 
@@ -581,6 +622,14 @@ def helm_default_values():
     manifest_id = _parse_uuid(request.form.get("manifest_id"))
     if request.form.get("source") == "upload":
         return _uploaded_chart_default_values()
+    if request.form.get("source") == "git":
+        git_chart = HelmGitChart.query.get(_parse_uuid(request.form.get("git_chart_id")))
+        if git_chart is None:
+            return jsonify({"ok": False, "error": "Choose a chart first."}), 400
+        try:
+            return jsonify({"ok": True, "values": show_values(helm_chart_from_git(git_chart))})
+        except HelmError as exc:
+            return jsonify({"ok": False, "error": str(exc)}), 502
 
     chart = HelmChart(
         repo=(request.form.get("repo") or "").strip(),

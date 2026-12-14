@@ -52,9 +52,11 @@ class DeploymentManifest(db.Model):
     # Chart repository: an https:// chart repo or an oci:// registry path
     # (the chart name is appended for OCI). Version is required, so a deploy
     # never silently picks up a new chart release.
-    # "repo" (helm_chart_repo below) or "upload" (the shared HelmChartUpload
+    # "repo" (helm_chart_repo below), "upload" (the shared HelmChartUpload
     # in helm_chart_upload_id; helm_chart_name/helm_chart_version then mirror the upload
-    # being deployed, so the version string and list badge work the same).
+    # being deployed, so the version string and list badge work the same) or
+    # "git" (the shared HelmGitChart in helm_git_chart_id; helm_chart_name
+    # mirrors it, and the version is whatever Chart.yaml says at deploy time).
     helm_chart_source = db.Column(db.String, default="repo", server_default="repo", nullable=False)
     helm_chart_repo = db.Column(db.String, nullable=True)
     helm_chart_name = db.Column(db.String, nullable=True)
@@ -63,6 +65,10 @@ class DeploymentManifest(db.Model):
     # deleted; the manifest then needs a new one (needs_chart) to deploy.
     helm_chart_upload_id = db.Column(UUID(as_uuid=True), db.ForeignKey("helm_chart_uploads.id"), nullable=True, index=True)
     helm_chart_upload = db.relationship("HelmChartUpload", backref=db.backref("manifests", lazy="dynamic"))
+    # Git source: the chart folder it deploys. Emptied when that chart is
+    # deleted, like helm_chart_upload_id.
+    helm_git_chart_id = db.Column(UUID(as_uuid=True), db.ForeignKey("helm_git_charts.id"), nullable=True, index=True)
+    helm_git_chart = db.relationship("HelmGitChart", backref=db.backref("manifests", lazy="dynamic"))
     helm_release_name = db.Column(db.String, nullable=True)
     helm_namespace = db.Column(db.String, nullable=True)
     # Optional {"username", "password"} JSON for a private repo/registry,
@@ -104,9 +110,33 @@ class DeploymentManifest(db.Model):
         return self.helm_chart_upload
 
     @property
+    def chart_version_token(self):
+        """The chart's part of the deploy version string (name@this). A Git
+        chart's version is only known once it's read at deploy time, so its
+        branch or tag stands in: a new commit is picked up by the next
+        Deploy/Update, but isn't announced as an available update."""
+        if self.helm_chart_source == "git" and self.helm_git_chart is not None:
+            return self.helm_git_chart.git_ref
+        return self.helm_chart_version
+
+    @property
     def needs_chart(self):
-        """An upload-source manifest whose chart was deleted."""
-        return self.is_helm and self.helm_chart_source == "upload" and self.helm_chart_upload_id is None
+        """What's missing before a Helm manifest can deploy, as a sentence, or
+        None: its uploaded or Git chart was deleted, or the Git chart's
+        repository was removed."""
+        if not self.is_helm:
+            return None
+        if self.helm_chart_source == "upload" and self.helm_chart_upload_id is None:
+            return "Needs a new chart: its uploaded chart was deleted. Edit it to pick one."
+        if self.helm_chart_source == "git":
+            if self.helm_git_chart_id is None:
+                return "Needs a new chart: its Git chart was deleted. Edit it to pick one."
+            if self.helm_git_chart.needs_repository:
+                return (
+                    f"Needs a new repository: {self.helm_git_chart.repository_name} was removed from Git Sources. "
+                    "Edit the chart on Helm Charts to pick one."
+                )
+        return None
 
     def is_accessible_to(self, user):
         if user.has_permission("deployment_manifest.manage"):

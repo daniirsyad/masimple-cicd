@@ -87,7 +87,8 @@ MASIMPLE CICD{% endblock %}
     <div class="text-[0.9375rem] font-semibold">{{ manifest.name }}</div>
     <div class="mt-0.5 text-xs text-base-content/60">
       {% if manifest.is_helm %}
-      Helm chart <span class="font-mono">{{ manifest.helm_chart_name }} {{ manifest.helm_chart_version }}</span>{{ ' (uploaded)' if manifest.helm_chart_source == 'upload' else '' }},
+      {% set git_chart = manifest.helm_git_chart if manifest.helm_chart_source == 'git' else none %}
+      Helm chart <span class="font-mono">{{ manifest.helm_chart_name }}{{ ' ' ~ manifest.helm_chart_version if manifest.helm_chart_version else '' }}</span>{{ ' (uploaded)' if manifest.helm_chart_source == 'upload' else '' }}{% if git_chart %} from <span class="font-mono">{{ git_chart.repository_name }}</span> on <span class="font-mono">{{ git_chart.git_ref }}</span>{% endif %},
       release <span class="font-mono">{{ manifest.helm_release_name }}</span> in
       <span class="font-mono">{{ manifest.helm_namespace }}</span>
       {% elif bindings_by_manifest[manifest.id] %}
@@ -97,7 +98,7 @@ MASIMPLE CICD{% endblock %}
       {% endif %}
     </div>
     {% if manifest.needs_chart %}
-    <div class="mt-0.5 text-xs text-warning">Needs a new chart: its uploaded chart was deleted. Edit it to pick one.</div>
+    <div class="mt-0.5 text-xs text-warning">{{ manifest.needs_chart }}</div>
     {% endif %}
     {% if manifest.allowed_users %}
     <div class="mt-1 text-xs text-base-content/60">
@@ -307,6 +308,17 @@ MASIMPLE CICD{% endblock %}
 {% endif %}
 
 {% macro manifest_form_fields(form, manifest_id=none) %}
+{% set is_helm = form.source_type.data == 'helm' %}
+{# Steps: a new manifest walks through them with Next, an existing one shows
+   them as tabs (deployment_manifests.js builds both from each .wizard-step's
+   data-step-title; without JS every step shows, one under the other). A
+   step's layout classes go on an inner div: the step is hidden with the
+   hidden attribute, which a display class on the same element would beat.
+   The dialog holds the .wizard-nav, outside the View dialog's disabled
+   fieldset so its tabs still work. #}
+
+<div class="wizard-step" data-step-title="What it deploys">
+<div class="flex flex-col gap-3">
 <div>
   {{ form.name.label(class="label text-sm") }}
   {{ form.name(class="input input-bordered input-sm w-full") }}
@@ -315,23 +327,38 @@ MASIMPLE CICD{% endblock %}
   {% endfor %}
 </div>
 
-{% set is_helm = form.source_type.data == 'helm' %}
-<div>
-  <span class="label text-sm">Type</span>
-  <div class="join">
+<fieldset>
+  <legend class="label text-sm">Type</legend>
+  {% set type_hints = {'yaml': 'Plain manifests, applied with kubectl.', 'helm': 'A chart plus your values, installed as a release.'} %}
+  <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
     {% for option in form.source_type %}
-    <label class="btn join-item btn-sm has-[:checked]:btn-primary has-[:focus-visible]:outline has-[:focus-visible]:outline-2">
-      {{ option(class="manifest-type-input sr-only") }} {{ option.label.text }}
+    <label class="flex cursor-pointer gap-3 rounded-lg border border-base-300 p-3 hover:border-base-content/30 has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+      {{ option(class="manifest-type-input radio radio-sm radio-primary mt-0.5") }}
+      <span>
+        <span class="block text-sm font-semibold">{{ option.label.text }}</span>
+        <span class="block text-xs text-base-content/60">{{ type_hints[option.data] }}</span>
+      </span>
     </label>
     {% endfor %}
   </div>
   {% for error in form.source_type.errors %}
   <p class="text-error text-sm">{{ error }}</p>
   {% endfor %}
+</fieldset>
+
+<div class="relative">
+  {{ form.group_name.label(class="label text-sm") }}
+  {{ form.group_name(class="group-name-input input input-bordered input-sm w-full", autocomplete="off", placeholder="ungrouped") }}
+  <ul class="group-name-dropdown menu absolute z-20 mt-1 hidden max-h-48 w-full flex-nowrap overflow-y-auto rounded-box bg-base-100 p-1 shadow-lg"></ul>
+  {% for error in form.group_name.errors %}
+  <p class="text-error text-sm">{{ error }}</p>
+  {% endfor %}
+</div>
+</div>
 </div>
 
-{% set is_upload = form.helm_chart_source.data == 'upload' %}
-<div class="helm-only {{ '' if is_helm else 'hidden' }} grid grid-cols-1 gap-3 rounded-lg border border-base-300 p-3 sm:grid-cols-2">
+<div class="wizard-step helm-only {{ '' if is_helm else 'hidden' }}" data-step-title="Chart">
+<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
   {% macro helm_field(field, hint=none, extra_class="", placeholder="") %}
   <div class="{{ extra_class }}">
     {{ field.label(class="label text-sm") }}
@@ -342,18 +369,29 @@ MASIMPLE CICD{% endblock %}
     {% if hint %}<p class="mt-1 text-xs text-base-content/60">{{ hint }}</p>{% endif %}
   </div>
   {% endmacro %}
-  {% set repo_class = 'chart-repo-only hidden' if is_upload else 'chart-repo-only' %}
-  {% set upload_class = 'chart-upload-only' if is_upload else 'chart-upload-only hidden' %}
+  {% set chart_value = form.chart.data or '' %}
+  {% set repo_class = 'chart-repo-only' if chart_value == 'repo' else 'chart-repo-only hidden' %}
 
   <div class="sm:col-span-2">
-    <span class="label text-sm">Chart source</span>
-    <div class="join">
-      {% for option in form.helm_chart_source %}
-      <label class="btn join-item btn-sm has-[:checked]:btn-primary has-[:focus-visible]:outline has-[:focus-visible]:outline-2">
-        {{ option(class="chart-source-input sr-only") }} {{ option.label.text }}
-      </label>
+    <label class="label text-sm" for="{{ form.chart.id }}">Chart</label>
+    <select id="{{ form.chart.id }}" name="{{ form.chart.name }}" class="manifest-chart-select select select-bordered select-sm w-full">
+      <option value="">Choose a chart</option>
+      {% for group, options in chart_options if options %}
+      <optgroup label="{{ group }}">
+        {% for value, text, ref in options %}
+        <option value="{{ value }}" data-ref="{{ ref }}" {{ 'selected' if value == chart_value else '' }}>{{ text }}</option>
+        {% endfor %}
+      </optgroup>
       {% endfor %}
-    </div>
+    </select>
+    {% for error in form.chart.errors %}
+    <p class="text-error text-sm">{{ error }}</p>
+    {% endfor %}
+    <div class="git-chart-status mt-2 hidden" role="status" aria-live="polite"></div>
+    <p class="mt-1 text-xs text-base-content/60">
+      Missing one? Add it on <a class="link" href="{{ url_for('helm_charts.index') }}">Helm Charts</a> from a Git
+      repository, or upload a chart file below.
+    </p>
   </div>
 
   {{ helm_field(form.helm_chart_repo, "A chart repository URL, or an OCI registry path (the chart name is added to it).", repo_class ~ " sm:col-span-2", "https://charts.bitnami.com/bitnami or oci://ghcr.io/org/charts") }}
@@ -368,41 +406,30 @@ MASIMPLE CICD{% endblock %}
     </p>
   </div>
 
-  <div class="{{ upload_class }} sm:col-span-2">
-    {{ form.helm_chart_upload_id.label(class="label text-sm") }}
-    {{ form.helm_chart_upload_id(class="helm-chart-upload-id select select-bordered select-sm w-full") }}
-    {% for error in form.helm_chart_upload_id.errors %}
-    <p class="text-error text-sm">{{ error }}</p>
-    {% endfor %}
-    <p class="mt-1 text-xs text-base-content/60">
-      Charts are shared by every manifest and managed on
-      <a class="link" href="{{ url_for('helm_charts.index') }}">Helm Charts</a>. To roll back, pick an earlier version,
-      save, then use Update.
-    </p>
-  </div>
-  <div class="{{ upload_class }} sm:col-span-2">
-    {{ form.helm_chart_file.label(class="label text-sm") }}
-    {{ file_drop(form.helm_chart_file, "Drop a new chart file here", ".tgz or .zip", ".tgz,.tar.gz,.zip,application/gzip,application/zip", 10, "helm-chart-file-input") }}
-    {% for error in form.helm_chart_file.errors %}
-    <p class="text-error text-sm">{{ error }}</p>
-    {% endfor %}
-    <p class="mt-1 text-xs text-base-content/60">
-      Optional: a file chosen here is added to the uploaded charts and deployed instead of the one picked above.
-    </p>
-    <details class="mt-1 text-xs text-base-content/60">
-      <summary class="cursor-pointer">How do I make a chart file?</summary>
-      <p class="mt-1">
-        Run <code>helm package &lt;chart-folder&gt;</code>, or zip the folder that holds Chart.yaml (a .zip is turned
-        into a .tgz when it's uploaded). If the chart has dependencies, run <code>helm dependency update</code> first so
-        they're packaged inside.
+
+  {# Folded away: most charts are picked above. Open when it holds an error. #}
+  <details class="sm:col-span-2" {{ 'open' if form.helm_chart_file.errors else '' }}>
+    <summary class="cursor-pointer text-sm text-base-content/70">Or upload a new chart file (.tgz or .zip)</summary>
+    <div class="mt-2">
+      {{ file_drop(form.helm_chart_file, "Drop a new chart file here", ".tgz or .zip", ".tgz,.tar.gz,.zip,application/gzip,application/zip", 10, "helm-chart-file-input") }}
+      {% for error in form.helm_chart_file.errors %}
+      <p class="text-error text-sm">{{ error }}</p>
+      {% endfor %}
+      <p class="mt-1 text-xs text-base-content/60">
+        It's added to the uploaded charts and deployed instead of the chart picked above. Make one with
+        <code>helm package &lt;chart-folder&gt;</code>, or zip the folder that holds Chart.yaml. If the chart has
+        dependencies, run <code>helm dependency update</code> first so they're packaged inside.
       </p>
-    </details>
-  </div>
+    </div>
+  </details>
 
   {{ helm_field(form.helm_release_name, "Lowercase letters, numbers and dashes. Can't be changed while deployed.", placeholder="checkout-api") }}
   {{ helm_field(form.helm_namespace, "Created if it doesn't exist. Can't be changed while deployed.", placeholder="apps") }}
 </div>
+</div>
 
+<div class="wizard-step" data-step-title="{{ 'Values' if is_helm else 'YAML' }}" data-step-title-helm="Values" data-step-title-yaml="YAML">
+<div class="flex flex-col gap-3">
 <div>
   <div class="flex items-end justify-between gap-2">
     <label for="{{ form.yaml_content.id }}" class="yaml-content-label label text-sm">{{ 'Values (values.yaml)' if is_helm else 'YAML' }}</label>
@@ -467,16 +494,28 @@ MASIMPLE CICD{% endblock %}
   </p>
 </div>
 
-
-<div class="relative">
-  {{ form.group_name.label(class="label text-sm") }}
-  {{ form.group_name(class="group-name-input input input-bordered input-sm w-full", autocomplete="off", placeholder="ungrouped") }}
-  <ul class="group-name-dropdown menu absolute z-20 mt-1 hidden max-h-48 w-full flex-nowrap overflow-y-auto rounded-box bg-base-100 p-1 shadow-lg"></ul>
-  {% for error in form.group_name.errors %}
-  <p class="text-error text-sm">{{ error }}</p>
-  {% endfor %}
+<div>
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <span class="label text-sm">Version Bindings</span>
+    <button type="button" class="scan-placeholders-btn btn btn-sm" data-yaml-input-id="{{ form.yaml_content.id }}">
+      Scan YAML for placeholders
+    </button>
+  </div>
+  <div
+    class="bindings-rows flex flex-col gap-2"
+    id="bindings-rows-{{ manifest_id or 'create' }}"
+    data-existing-bindings-id="{{ 'existing-bindings-' ~ manifest_id if manifest_id else '' }}"
+  ></div>
+  <p class="mt-1 text-xs text-base-content/60">
+    One row per placeholder found in the YAML above — pick which Builder each resolves against, and optionally
+    pin a specific past build instead of "latest successful".
+  </p>
+</div>
+</div>
 </div>
 
+<div class="wizard-step" data-step-title="Servers">
+<div class="flex flex-col gap-3">
 <div>
   {{ form.server_ids.label(class="label text-sm") }}
   <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -504,23 +543,7 @@ MASIMPLE CICD{% endblock %}
   <p class="text-error text-sm">{{ error }}</p>
   {% endfor %}
 </div>
-
-<div>
-  <div class="flex flex-wrap items-center justify-between gap-2">
-    <span class="label text-sm">Version Bindings</span>
-    <button type="button" class="scan-placeholders-btn btn btn-sm" data-yaml-input-id="{{ form.yaml_content.id }}">
-      Scan YAML for placeholders
-    </button>
-  </div>
-  <div
-    class="bindings-rows flex flex-col gap-2"
-    id="bindings-rows-{{ manifest_id or 'create' }}"
-    data-existing-bindings-id="{{ 'existing-bindings-' ~ manifest_id if manifest_id else '' }}"
-  ></div>
-  <p class="mt-1 text-xs text-base-content/60">
-    One row per placeholder found in the YAML above — pick which Builder each resolves against, and optionally
-    pin a specific past build instead of "latest successful".
-  </p>
+</div>
 </div>
 {% endmacro %}
 
@@ -533,13 +556,19 @@ MASIMPLE CICD{% endblock %}
       action="{{ url_for('deployment_manifests.create_manifest') }}"
       enctype="multipart/form-data"
       novalidate
+      data-wizard="steps"
       class="deployment-manifest-form mt-4 flex flex-col gap-3"
     >
       {{ create_form.hidden_tag() }}
+      <div class="wizard-nav"></div>
       {{ manifest_form_fields(create_form) }}
-      <div class="modal-action">
-        <button type="button" class="btn btn-sm" onclick="this.closest('dialog').close()">Cancel</button>
-        {{ create_form.submit(class="btn btn-primary btn-sm") }}
+      <div class="modal-action justify-between">
+        <button type="button" class="btn btn-ghost btn-sm" onclick="this.closest('dialog').close()">Cancel</button>
+        <span class="flex gap-2">
+          <button type="button" class="wizard-back btn btn-sm hidden">Back</button>
+          <button type="button" class="wizard-next btn btn-primary btn-sm hidden">Next</button>
+          {{ create_form.submit(class="wizard-save btn btn-primary btn-sm") }}
+        </span>
       </div>
     </form>
   </div>
@@ -558,9 +587,11 @@ MASIMPLE CICD{% endblock %}
       action="{{ url_for('deployment_manifests.edit_manifest', manifest_id=manifest.id) }}"
       enctype="multipart/form-data"
       novalidate
+      data-wizard="tabs"
       class="deployment-manifest-form mt-4 flex flex-col gap-3"
     >
       {{ form.hidden_tag() }}
+      <div class="wizard-nav"></div>
       {# disabled fieldset = read-only view; deployment_manifests.js makes the YAML editor read-only too #}
       <fieldset class="flex min-w-0 flex-col gap-3" {{ '' if can_manage else 'disabled' }}>
         {{ manifest_form_fields(form, manifest_id=manifest.id) }}
@@ -707,6 +738,7 @@ MASIMPLE CICD{% endblock %}
 {% include "partials/_yaml_editor_scripts.html" %}
 <script src="{{ url_for('static', filename='vendor/sortablejs/Sortable.min.js') }}"></script>
 <script src="{{ url_for('static', filename='js/pod-check.js') }}"></script>
+<script src="{{ url_for('static', filename='js/git-chart.js') }}"></script>
 <script src="{{ url_for('static', filename='js/deployment_manifests.js') }}"></script>
 <script src="{{ url_for('static', filename='js/list-search.js') }}"></script>
 {% endblock %}

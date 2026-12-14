@@ -27,8 +27,44 @@ Then ask me what to work on next rather than assuming.
 
 ## Current state
 
-- **1311 tests passing** (as of the last full run).
-- **This session's work, part 33**: deploys no longer wait for pods
+- **1324 tests passing** (as of the last full run).
+- **This session's work, part 34**: Helm charts from a Git repository and a
+  step-by-step manifest form (asked: "Is the helm chart possible using
+  github repo?", then "make the manifest type and chart source ... like
+  setup (use next button)" and "make it one page with helm chart"):
+  1. `HelmGitChart` (migration `66907492ad4d`): a registered Repository +
+     branch/tag + chart folder, chart name read from Chart.yaml; manifests
+     get chart source `git` + `helm_git_chart_id`. Nothing but the location
+     is stored.
+  2. `app/services/deployment/helm_git.py`: `inspect_git_chart()` fetches
+     the repo's existing clone (re-clones a missing one), resolves
+     `origin/<ref>`, then a tag, then a commit, lists chart folders
+     (subcharts left out) and reads the chart; with `with_archive` it
+     `git archive`s the folder into `load_chart_upload()`, so a Git chart
+     deploys exactly like an upload. No checkout, so builds sharing the
+     clone are untouched (ponytail: no lock around the fetch).
+     `HelmChart.for_manifest()` calls `helm_chart_from_git()`.
+  3. Helm Charts page lists Git charts above uploads: Add from Git /
+     Edit / Delete (unlinks manifests) / View values, with branch/tag and
+     folder suggestions and a status line ("Deploys web 1.0.0 from main at
+     commit ...") from `GET /helm-charts/git/inspect`, shared JS in
+     `js/git-chart.js`. Removing a repository on Git Sources keeps its
+     charts ("Needs a new repository", in its delete impact too).
+  4. Manifest form: a step wizard for new manifests (What it deploys →
+     Chart → Values → Servers; YAML skips Chart; Next checks the step,
+     Enter moves on, closing resets) and tabs when editing (Save always,
+     a red dot on a tab with an error), built by `setupWizard()` in
+     deployment_manifests.js from `.wizard-step` sections. Type is two
+     choice cards. The Chart step's single `chart` dropdown (`git:<id>`,
+     `upload:<id>`, `repo`) replaced the source radio and upload select;
+     the file upload is folded under "Or upload a new chart file".
+     `needs_chart` now returns the sentence to show.
+  5. A Git chart's version is unknown until deploy, so its branch/tag is
+     the chart part of the version string (`chart_version_token`, also
+     used by Detect): no false "Update available".
+  6. `tests/test_helm_git_chart.py` (real bare repo + clone); upload and
+     Helm form tests post `chart` now.
+- **Prior session's work, part 33**: deploys no longer wait for pods
   (asked: "I want to make this feature is on the check step only"):
   1. Deploy/Update/Restart only apply: removed `wait_timeout_seconds` from
      `apply`/`restart`/`helm_upgrade`/`helm_restart`, deleted
@@ -62,7 +98,7 @@ Then ask me what to work on next rather than assuming.
      deployment_manifests/routes.py adds it only for kube servers the user
      can open (`deployment_pod.view` + server access); the JS runs
      `htmx.process` on the results so the link is boosted.
-- **Prior session's work, part 32**: pod checks (asked: "a feature to check
+- **Earlier session's work, part 32**: pod checks (asked: "a feature to check
   if the pods already running or not ... not included in deployment, but
   additional and possible to add to the workflows item"):
   1. `PodCheck`/`PodCheckResult` (migration `4978b6143017`), deliberately

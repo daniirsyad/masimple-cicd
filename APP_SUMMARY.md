@@ -342,7 +342,12 @@ backs the forgot-password flow: single-use, 15-minute expiry.
   (`helm_chart_upload_id`), picked from every uploaded chart or uploaded
   right in its form; rolling back is picking an older version and pressing
   Update. Deleting a chart empties that link ("Needs a new chart"); deleting
-  a manifest leaves its chart for the others. Dependencies must be
+  a manifest leaves its chart for the others. A third source, `"git"`, points at a
+  shared `HelmGitChart` (a registered Repository + branch/tag + chart
+  folder): each deploy fetches the clone and packages that folder at the
+  branch's newest commit (or the tag), and its branch stands in for the
+  version in the version string. New manifests are set up in steps (What it
+  deploys → Chart → Values → Servers); editing shows the same steps as tabs. Dependencies must be
   packaged inside the archive.
 - `DeploymentManifest` — a YAML template with `{{SYS:VERSION[:key]}}`
   (full image ref) / `{{SYS:TAG[:key]}}` (tag only) placeholders, one or more `target_servers`
@@ -635,8 +640,11 @@ backs the forgot-password flow: single-use, 15-minute expiry.
   check step (deploy → check, waiting up to N minutes). The bots' "deploy
   finished" push says the pods weren't checked.
 - **`/helm-charts`** (`deployment_manifest.view` to list and download,
-  `.manage` to upload and delete; under Deployment in the sidebar) — the
-  shared uploaded Helm charts: one row per chart version (file, size, when
+  `.manage` to upload, add from Git, edit and delete; under Deployment in
+  the sidebar) — every shared Helm chart. Git charts (repository, folder,
+  branch/tag; Add from Git with branch/folder suggestions and a "Deploys
+  x from main at commit ..." check; View values reads it live) are listed
+  above the uploaded ones: one row per chart version (file, size, when
   uploaded), how many manifests use it, View values (the chart's own
   values.yaml, read from the stored archive in memory by
   `read_chart_values()`, loaded when its dialog first opens; a chart
@@ -770,7 +778,8 @@ Repository, Registry or managed Dockerfile is gone shows "Needs a new X" and
 refuses to build (web, bots, workflows, worker) until edited; manifests lose
 a deleted server target; workflow steps drop a deleted Builder/manifest;
 manifest placeholders bound to a deleted Builder stop resolving; manifests
-using a deleted Helm chart show "Needs a new chart" and fail to deploy; a deleted
+using a deleted Helm chart show "Needs a new chart" and fail to deploy (a Git
+chart whose repository was removed shows "Needs a new repository"); a deleted
 role's users have no role; a deleted permission is removed from roles and
 menus needing it are hidden; a deleted menu takes its sub-items. (3) History
 keeps the name: build, deploy and workflow run pages show "name (deleted)".

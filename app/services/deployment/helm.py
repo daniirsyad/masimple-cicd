@@ -64,7 +64,8 @@ class HelmChart:
     version: str
     username: str = ""
     password: str = ""
-    archive: bytes | None = None  # an uploaded .tgz instead of a repo
+    archive: bytes | None = None  # an uploaded (or Git-read) .tgz instead of a repo
+    source_name: str = ""  # what to call where the archive came from
 
     @property
     def is_oci(self):
@@ -72,6 +73,12 @@ class HelmChart:
 
     @classmethod
     def for_manifest(cls, manifest):
+        if manifest.helm_chart_source == "git":
+            from app.services.deployment.helm_git import helm_chart_from_git  # helm_git imports this module
+
+            if manifest.helm_git_chart is None:
+                raise HelmError(f"Manifest '{manifest.name}' needs a new chart: its Git chart was deleted. Edit it to pick one.")
+            return helm_chart_from_git(manifest.helm_git_chart)
         if manifest.helm_chart_source == "upload":
             upload = manifest.selected_chart_upload
             if upload is None:
@@ -93,6 +100,8 @@ class HelmChart:
         return f"{self.name}@{self.version}"
 
     def source_label(self):
+        if self.source_name:
+            return self.source_name
         return "uploaded chart" if self.archive is not None else self.repo
 
 

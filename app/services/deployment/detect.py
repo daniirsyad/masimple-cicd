@@ -296,7 +296,10 @@ def _detect_helm(manifest, provider, result):
     # An unreadable version records as "unknown", which never matches a
     # deploy, so Update is offered and brings it onto a known chart.
     chart = f"{manifest.helm_chart_name}@{live_chart_version or 'unknown'}"
-    if not live_chart_version:
+    if manifest.helm_chart_source == "git":
+        # Its version is whatever the branch holds; record what deploys compare against.
+        chart = f"{manifest.helm_chart_name}@{manifest.chart_version_token}"
+    elif not live_chart_version:
         result["chart_note"] = "Couldn't read which chart version is running. Update would install the manifest's."
     elif live_chart_version != manifest.helm_chart_version:
         result["chart_note"] = (

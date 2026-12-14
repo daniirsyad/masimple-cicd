@@ -73,7 +73,7 @@ def _form(prefix, server_id, chart_bytes=None, filename="web-1.0.0.tgz", **overr
     data = {
         f"{prefix}name": "web",
         f"{prefix}source_type": "helm",
-        f"{prefix}helm_chart_source": "upload",
+        f"{prefix}chart": "",
         f"{prefix}yaml_content": "",
         f"{prefix}helm_release_name": "web",
         f"{prefix}helm_namespace": "apps",
@@ -114,7 +114,7 @@ class TestUploadThroughTheForm:
 
     def test_create_without_a_file_is_rejected(self, perm_client, app, server_id):
         response = _create(perm_client(*MANAGE), server_id, None)
-        assert "Choose an uploaded chart, or upload a chart file (.tgz or .zip)." in response.get_data(as_text=True)
+        assert "Choose a chart, or upload a chart file (.tgz or .zip)." in response.get_data(as_text=True)
         with app.app_context():
             assert DeploymentManifest.query.count() == 0
 
@@ -138,7 +138,7 @@ class TestUploadThroughTheForm:
         assert "web 1.0.0 (" in html and "web 1.1.0 (" in html
 
         # Roll back: no new file, pick the older version.
-        _edit(client, manifest_id, server_id, helm_chart_upload_id=str(old_id))
+        _edit(client, manifest_id, server_id, chart=f"upload:{old_id}")
         with app.app_context():
             manifest = DeploymentManifest.query.get(manifest_id)
             assert manifest.helm_chart_version == "1.0.0" and manifest.helm_chart_upload_id == old_id
@@ -166,7 +166,7 @@ class TestUploadThroughTheForm:
         client.post(
             "/deployment-manifests/create",
             data=_form("create-manifest-", server_id, name="web-2", helm_release_name="web-2",
-                       helm_chart_upload_id=str(upload_id)),
+                       chart=f"upload:{upload_id}"),
             content_type="multipart/form-data", follow_redirects=True,
         )
         # The same file uploaded on a third manifest is stored once too.

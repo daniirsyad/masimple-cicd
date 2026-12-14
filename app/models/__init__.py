@@ -12,6 +12,7 @@ from app.models.dockerfile import Dockerfile
 from app.models.error_log import ErrorLog
 from app.models.git_source import GitSource
 from app.models.helm_chart_upload import HelmChartUpload
+from app.models.helm_git_chart import HelmGitChart
 from app.models.image_build import ImageBuild
 from app.models.image_build_commit import ImageBuildCommit
 from app.models.menu import Menu
@@ -66,6 +67,7 @@ __all__ = [
     "DeploymentManifest",
     "DeploymentManifestVersionBinding",
     "HelmChartUpload",
+    "HelmGitChart",
     "DeploymentRun",
     "DeploymentExecution",
     "Workflow",

@@ -8,7 +8,7 @@ from flask import current_app, flash, redirect, render_template, request, url_fo
 from app.blueprints.git_sources import git_sources_bp
 from app.blueprints.git_sources.forms import GitSourceForm
 from app.extensions import db
-from app.models import Builder, GitSource, ImageBuild, Repository
+from app.models import Builder, GitSource, HelmGitChart, ImageBuild, Repository
 from app.services.git.helpers import provider_for_git_source
 from app.utils.crypto import encrypt
 from app.utils.decorators import permission_required
@@ -72,8 +72,22 @@ def _render_index(create_form=None, open_modal=None, invalid_edit=None):
         repositories = Repository.query.filter_by(git_source_id=source.id).order_by(Repository.full_name).all()
         # What deleting the connection / removing each repo would affect,
         # shown in their confirms.
+        chart_counts = dict(
+            db.session.query(HelmGitChart.repository_id, db.func.count())
+            .filter(HelmGitChart.repository_id.in_([repo.id for repo in repositories]))
+            .group_by(HelmGitChart.repository_id)
+        )
         remove_repo_impacts = {
-            repo.id: builder_impact(builders_using(Builder.repository_id, repo.id), "repository")
+            repo.id: " ".join(
+                part
+                for part in (
+                    builder_impact(builders_using(Builder.repository_id, repo.id), "repository"),
+                    f"{chart_counts[repo.id]} Helm chart(s) read from it will need a new repository before they "
+                    "can deploy." if chart_counts.get(repo.id) else None,
+                )
+                if part
+            )
+            or None
             for repo in repositories
         }
         repo_count = len(repositories)
@@ -359,6 +373,8 @@ def resync_repo(repository_id):
 def _remove_repository(repository):
     """Unlinks its Builders, deletes its local clone and the row (not committed)."""
     unlinked = unlink_builders(Builder.repository_id, repository.id, "Repository", repository.full_name)
+    # Its Helm charts stay (Needs a new repository); deploys using them fail with that reason.
+    HelmGitChart.query.filter_by(repository_id=repository.id).update({"repository_id": None}, synchronize_session=False)
     shutil.rmtree(repository.local_path, ignore_errors=True)
     db.session.delete(repository)
     return unlinked
