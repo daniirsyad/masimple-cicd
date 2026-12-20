@@ -8,7 +8,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
 </div>
 <a href="{{ url_for('documentation.list_documentation') }}" class="link link-primary text-sm">&larr; Back to Documentation</a>
 
-<div class="card mt-4 bg-base-100 shadow-sm">
+<div class="card mt-4 bg-base-100 shadow-xs">
   <div class="card-body p-4">
     <h2 class="card-title text-base">Images in this Batch</h2>
     <div class="mt-2 overflow-x-auto">
@@ -59,7 +59,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
   </div>
 </div>
 
-<div class="card mt-4 bg-base-100 shadow-sm">
+<div class="card mt-4 bg-base-100 shadow-xs">
   <div class="card-body p-4">
     <h2 class="card-title text-base">Changes</h2>
     {% for image in batch.image_builds %}
@@ -84,7 +84,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
               <span class="text-base-content/60">{{ commit.author_name or "—" }}{% if commit.committed_at %} · {{ commit.committed_at | localtime("%Y-%m-%d %H:%M") }}{% endif %}</span>
               {{ commit.message.partition("\n")[0] }}
             </summary>
-            <pre class="mt-1 whitespace-pre-wrap rounded bg-base-200 p-2">{{ commit.message }}</pre>
+            <pre class="mt-1 whitespace-pre-wrap rounded-sm bg-base-200 p-2">{{ commit.message }}</pre>
           </details>
         </li>
         {% endfor %}
@@ -114,7 +114,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
   </div>
 </div>
 
-<div class="card mt-4 bg-base-100 shadow-sm">
+<div class="card mt-4 bg-base-100 shadow-xs">
   <div class="card-body p-4">
     <h2 class="card-title text-base">Documentation</h2>
 
@@ -142,7 +142,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
         <input
           type="text"
           id="doc-object-input"
-          class="input input-bordered input-sm w-full"
+          class="input input-sm w-full"
           autocomplete="off"
           placeholder="Search existing Objects, or type a new one and press Enter"
         />
@@ -161,15 +161,15 @@ MASIMPLE CICD{% endblock %} {% block content %}
 
       <div>
         {{ form.change_type_id.label(class="label text-sm") }} {{
-        form.change_type_id(class="select select-bordered select-sm w-full") }}
+        form.change_type_id(class="select select-sm w-full") }}
       </div>
 
-      <div id="ai-generate" data-generate-url="{{ url_for('documentation.generate_description', batch_id=batch.id) }}" data-csrf="{{ csrf_token() }}" class="rounded border border-base-300 p-3">
+      <div id="ai-generate" data-generate-url="{{ url_for('documentation.generate_description', batch_id=batch.id) }}" data-csrf="{{ csrf_token() }}" class="rounded-sm border border-base-300 p-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <span class="text-sm font-semibold">AI Description Assistant</span>
           <div class="flex items-center gap-2">
             {% if provider_choices %}
-            <select id="ai-provider-select" class="select select-bordered select-xs">
+            <select id="ai-provider-select" class="select select-xs">
               {% for value, label in provider_choices %}
               <option value="{{ value }}" {{ 'selected' if value == default_provider_type else '' }}>{{ label }}</option>
               {% endfor %}
@@ -194,12 +194,12 @@ MASIMPLE CICD{% endblock %} {% block content %}
 
       <div>
         {{ form.description.label(class="label text-sm") }} {{
-        form.description(class="textarea textarea-bordered textarea-sm w-full", rows="4") }}
+        form.description(class="textarea textarea-sm w-full", rows="4") }}
       </div>
 
       <div>
         <span class="label text-sm">Linked Batches</span>
-        <div class="max-h-48 overflow-y-auto rounded border border-base-300 p-2 flex flex-col gap-1">
+        <div class="max-h-48 overflow-y-auto rounded-sm border border-base-300 p-2 flex flex-col gap-1">
           {% for value, label in form.linked_batch_ids.choices %}
           <label class="flex items-center gap-2 text-sm">
             <input

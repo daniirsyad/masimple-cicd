@@ -17,7 +17,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
   </div>
 </div>
 
-<div class="card mt-4 bg-base-100 shadow-sm">
+<div class="card mt-4 bg-base-100 shadow-xs">
   <div class="card-body p-4">
     <div class="flex flex-wrap items-center gap-2">
       <span
@@ -41,7 +41,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
 
 <div class="mt-4 flex flex-col gap-4">
   {% for execution in executions %}
-  <div class="card bg-base-100 shadow-sm">
+  <div class="card bg-base-100 shadow-xs">
     <div class="card-body p-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-2">
@@ -73,12 +73,12 @@ MASIMPLE CICD{% endblock %} {% block content %}
       </div>
 
       {% if log_tails.get(execution.id) %}
-      <pre class="mt-2 h-40 min-h-20 resize-y overflow-auto rounded bg-base-300 p-2 text-xs whitespace-pre-wrap">{{ log_tails[execution.id] }}</pre>
+      <pre class="mt-2 h-40 min-h-20 resize-y overflow-auto rounded-sm bg-base-300 p-2 text-xs whitespace-pre-wrap">{{ log_tails[execution.id] }}</pre>
       {% endif %}
     </div>
   </div>
   {% else %}
-  <div class="card bg-base-100 shadow-sm">
+  <div class="card bg-base-100 shadow-xs">
     <div class="card-body p-4 text-sm text-base-content/60">No executions recorded for this run.</div>
   </div>
   {% endfor %}

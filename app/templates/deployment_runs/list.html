@@ -4,7 +4,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
   <h1 class="text-2xl font-bold">Deployment Runs</h1>
   <div class="flex items-center gap-2">
     <label class="label text-sm" for="auto-refresh-select">Auto-refresh</label>
-    <select id="auto-refresh-select" class="select select-bordered select-sm">
+    <select id="auto-refresh-select" class="select select-sm">
       <option value="0">Off</option>
       <option value="5000">Every 5s</option>
       <option value="10000">Every 10s</option>
@@ -14,7 +14,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
   </div>
 </div>
 
-<div class="card mt-4 bg-base-100 shadow-sm">
+<div class="card mt-4 bg-base-100 shadow-xs">
   <div class="card-body p-4">
     <h2 class="card-title text-base">Deploy Status</h2>
     <div id="deployment-runs-status-content" class="mt-2">
@@ -24,7 +24,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
 </div>
 
 {% set has_filters = selected_status or selected_manifest_id or selected_server_id or date_from or date_to %}
-<div class="card mt-4 bg-base-100 shadow-sm">
+<div class="card mt-4 bg-base-100 shadow-xs">
   <div class="card-body p-4">
     <h2 class="card-title text-base">
       Filters
@@ -33,7 +33,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
     <form method="get" class="mt-2 flex flex-wrap items-end gap-3">
       <div>
         <label class="label text-sm">Status</label>
-        <select name="status" class="select select-bordered select-sm">
+        <select name="status" class="select select-sm">
           <option value="">All</option>
           {% for choice in status_choices %}
           <option value="{{ choice }}" {{ 'selected' if selected_status == choice else '' }}>{{ choice }}</option>
@@ -42,7 +42,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
       </div>
       <div>
         <label class="label text-sm">Manifest</label>
-        <select name="manifest_id" class="select select-bordered select-sm">
+        <select name="manifest_id" class="select select-sm">
           <option value="">All</option>
           {% for manifest in manifests %}
           <option value="{{ manifest.id }}" {{ 'selected' if selected_manifest_id == manifest.id|string else '' }}>
@@ -53,7 +53,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
       </div>
       <div>
         <label class="label text-sm">Server</label>
-        <select name="server_id" class="select select-bordered select-sm">
+        <select name="server_id" class="select select-sm">
           <option value="">All</option>
           {% for server in servers %}
           <option value="{{ server.id }}" {{ 'selected' if selected_server_id == server.id|string else '' }}>
@@ -64,11 +64,11 @@ MASIMPLE CICD{% endblock %} {% block content %}
       </div>
       <div>
         <label class="label text-sm">From</label>
-        <input type="date" name="date_from" value="{{ date_from }}" class="input input-bordered input-sm" />
+        <input type="date" name="date_from" value="{{ date_from }}" class="input input-sm" />
       </div>
       <div>
         <label class="label text-sm">To</label>
-        <input type="date" name="date_to" value="{{ date_to }}" class="input input-bordered input-sm" />
+        <input type="date" name="date_to" value="{{ date_to }}" class="input input-sm" />
       </div>
       <button type="submit" class="btn btn-primary btn-sm">Filter</button>
       <a href="{{ url_for('deployment_runs.index') }}" class="btn btn-ghost btn-sm">Reset</a>
@@ -78,7 +78,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
 
 <div class="mt-4 flex flex-col gap-4">
   {% for run in runs %} {% set progress = progress_by_run.get(run.id) %}
-  <div class="card bg-base-100 shadow-sm">
+  <div class="card bg-base-100 shadow-xs">
     <div class="card-body p-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-2">
@@ -111,7 +111,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
     </div>
   </div>
   {% else %}
-  <div class="card bg-base-100 shadow-sm">
+  <div class="card bg-base-100 shadow-xs">
     <div class="card-body p-4 text-sm text-base-content/60">No deployment runs found.</div>
   </div>
   {% endfor %}

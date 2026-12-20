@@ -20,7 +20,7 @@ onPageReady(() => {
         <progress id="images-status-progress-bar" class="progress progress-warning w-full"></progress>
         <span id="images-status-progress" class="whitespace-nowrap text-xs text-base-content/60"></span>
       </div>
-      <pre id="images-status-log" class="mt-2 h-40 min-h-20 resize-y overflow-auto rounded bg-base-300 p-2 text-xs whitespace-pre-wrap"></pre>
+      <pre id="images-status-log" class="mt-2 h-40 min-h-20 resize-y overflow-auto rounded-sm bg-base-300 p-2 text-xs whitespace-pre-wrap"></pre>
       <div id="images-status-queue" class="mt-2 text-xs text-base-content/60"></div>
     `;
   }

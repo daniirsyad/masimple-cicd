@@ -2,13 +2,13 @@
 %} {% block content %}
 <h1 class="text-2xl font-bold">Activity Logs</h1>
 
-<div role="tablist" class="tabs tabs-boxed mt-4 w-fit">
+<div role="tablist" class="tabs tabs-box mt-4 w-fit">
   <a role="tab" class="tab tab-active">Activity</a>
   <a role="tab" href="{{ url_for('logs.view_error_logs') }}" class="tab">Errors</a>
 </div>
 
 {% set has_filters = selected_user_id or selected_action or date_from or date_to %}
-<div class="card mt-4 bg-base-100 shadow-sm">
+<div class="card mt-4 bg-base-100 shadow-xs">
   <div class="card-body p-4">
     <h2 class="card-title text-base">
       Filters
@@ -17,7 +17,7 @@
     <form method="get" class="mt-2 flex flex-wrap items-end gap-3">
       <div>
         <label class="label text-sm">User</label>
-        <select name="user_id" class="select select-bordered select-sm">
+        <select name="user_id" class="select select-sm">
           <option value="">All</option>
           {% for user in users %}
           <option value="{{ user.id }}" {{ 'selected' if selected_user_id == user.id|string else '' }}>
@@ -29,7 +29,7 @@
 
       <div>
         <label class="label text-sm">Action</label>
-        <select name="action" class="select select-bordered select-sm">
+        <select name="action" class="select select-sm">
           <option value="">All</option>
           {% for action_option in actions %}
           <option value="{{ action_option }}" {{ 'selected' if selected_action == action_option else '' }}>
@@ -45,7 +45,7 @@
           type="date"
           name="date_from"
           value="{{ date_from }}"
-          class="input input-bordered input-sm"
+          class="input input-sm"
         />
       </div>
 
@@ -55,7 +55,7 @@
           type="date"
           name="date_to"
           value="{{ date_to }}"
-          class="input input-bordered input-sm"
+          class="input input-sm"
         />
       </div>
 

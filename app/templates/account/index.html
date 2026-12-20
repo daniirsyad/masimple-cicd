@@ -4,29 +4,29 @@
   Username, role, and active status are managed by an administrator — everything below is yours to edit.
 </p>
 
-<div class="card mt-4 max-w-lg bg-base-100 shadow-sm">
+<div class="card mt-4 max-w-lg bg-base-100 shadow-xs">
   <div class="card-body p-4">
-    <div class="form-control">
-      <label class="label"><span class="label-text">Username</span></label>
-      <input type="text" value="{{ current_user.username }}" class="input input-bordered input-sm w-full" disabled />
+    <div class="flex flex-col">
+      <label class="label"><span class="text-sm">Username</span></label>
+      <input type="text" value="{{ current_user.username }}" class="input input-sm w-full" disabled />
     </div>
 
     <form method="post" novalidate class="mt-2 flex flex-col gap-4">
       {{ form.hidden_tag() }}
 
-      <div class="form-control">
-        <label class="label" for="{{ form.full_name.id }}"><span class="label-text">Full Name</span></label>
-        {{ form.full_name(class="input input-bordered input-sm w-full") }}
+      <div class="flex flex-col">
+        <label class="label" for="{{ form.full_name.id }}"><span class="text-sm">Full Name</span></label>
+        {{ form.full_name(class="input input-sm w-full") }}
         {% for error in form.full_name.errors %}
         <p class="text-error text-sm">{{ error }}</p>
         {% endfor %}
       </div>
 
-      <div class="form-control">
+      <div class="flex flex-col">
         <label class="label" for="{{ form.telegram_chat_id.id }}">
-          <span class="label-text">Telegram Chat ID</span>
+          <span class="text-sm">Telegram Chat ID</span>
         </label>
-        {{ form.telegram_chat_id(class="input input-bordered input-sm w-full", placeholder="e.g. 123456789") }}
+        {{ form.telegram_chat_id(class="input input-sm w-full", placeholder="e.g. 123456789") }}
         <p class="mt-1 text-xs text-base-content/60">
           Used for a forgot-password reset link if you ever need one, and — if an administrator has set you
           as the Security Notification Recipient in System Configuration — security alerts for every
@@ -38,11 +38,11 @@
         {% endfor %}
       </div>
 
-      <div class="form-control">
+      <div class="flex flex-col">
         <label class="label" for="{{ form.discord_user_id.id }}">
-          <span class="label-text">Discord User ID</span>
+          <span class="text-sm">Discord User ID</span>
         </label>
-        {{ form.discord_user_id(class="input input-bordered input-sm w-full", placeholder="e.g. 123456789012345678") }}
+        {{ form.discord_user_id(class="input input-sm w-full", placeholder="e.g. 123456789012345678") }}
         <p class="mt-1 text-xs text-base-content/60">
           Same purpose as the Telegram Chat ID above, for the Discord bot integration. Find your own numeric
           user ID by enabling Developer Mode in Discord's settings, then right-clicking your own name and
@@ -55,31 +55,31 @@
 
       <div class="divider my-0">Change Password</div>
 
-      <div class="form-control">
+      <div class="flex flex-col">
         <label class="label" for="{{ form.current_password.id }}">
-          <span class="label-text">Current Password</span>
+          <span class="text-sm">Current Password</span>
         </label>
-        {{ form.current_password(class="input input-bordered input-sm w-full") }}
+        {{ form.current_password(class="input input-sm w-full") }}
         <p class="mt-1 text-xs text-base-content/60">Only required if you're setting a new password below.</p>
         {% for error in form.current_password.errors %}
         <p class="text-error text-sm">{{ error }}</p>
         {% endfor %}
       </div>
 
-      <div class="form-control">
-        <label class="label" for="{{ form.new_password.id }}"><span class="label-text">New Password</span></label>
-        {{ form.new_password(class="input input-bordered input-sm w-full") }}
+      <div class="flex flex-col">
+        <label class="label" for="{{ form.new_password.id }}"><span class="text-sm">New Password</span></label>
+        {{ form.new_password(class="input input-sm w-full") }}
         <p class="mt-1 text-xs text-base-content/60">Leave blank to keep your current password.</p>
         {% for error in form.new_password.errors %}
         <p class="text-error text-sm">{{ error }}</p>
         {% endfor %}
       </div>
 
-      <div class="form-control">
+      <div class="flex flex-col">
         <label class="label" for="{{ form.confirm_new_password.id }}">
-          <span class="label-text">Confirm New Password</span>
+          <span class="text-sm">Confirm New Password</span>
         </label>
-        {{ form.confirm_new_password(class="input input-bordered input-sm w-full") }}
+        {{ form.confirm_new_password(class="input input-sm w-full") }}
         {% for error in form.confirm_new_password.errors %}
         <p class="text-error text-sm">{{ error }}</p>
         {% endfor %}

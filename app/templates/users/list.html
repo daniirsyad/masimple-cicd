@@ -14,7 +14,7 @@ block content %}
 </div>
 
 {% set has_filters = search or selected_role_id or selected_status %}
-<div class="card mt-4 bg-base-100 shadow-sm">
+<div class="card mt-4 bg-base-100 shadow-xs">
   <div class="card-body p-4">
     <h2 class="card-title text-base">
       Filters
@@ -26,9 +26,9 @@ block content %}
         name="q"
         value="{{ search }}"
         placeholder="Search username"
-        class="input input-bordered input-sm"
+        class="input input-sm"
       />
-      <select name="role_id" class="select select-bordered select-sm">
+      <select name="role_id" class="select select-sm">
         <option value="">All roles</option>
         {% for role in roles %}
         <option value="{{ role.id }}" {{ 'selected' if selected_role_id == role.id|string else '' }}>
@@ -36,7 +36,7 @@ block content %}
         </option>
         {% endfor %}
       </select>
-      <select name="status" class="select select-bordered select-sm">
+      <select name="status" class="select select-sm">
         <option value="">All statuses</option>
         <option value="active" {{ 'selected' if selected_status == 'active' else '' }}>
           Active
@@ -51,7 +51,7 @@ block content %}
   </div>
 </div>
 
-<div class="card mt-4 bg-base-100 shadow-sm">
+<div class="card mt-4 bg-base-100 shadow-xs">
   <div class="card-body p-4">
   <table class="table entry-table">
     <thead>
@@ -147,7 +147,7 @@ block content %}
 
       <div>
         {{ create_form.username.label(class="label text-sm") }} {{
-        create_form.username(class="input input-bordered input-sm w-full") }}
+        create_form.username(class="input input-sm w-full") }}
         {% for error in create_form.username.errors %}
         <p class="text-error text-sm">{{ error }}</p>
         {% endfor %}
@@ -155,7 +155,7 @@ block content %}
 
       <div>
         {{ create_form.password.label(class="label text-sm") }} {{
-        create_form.password(class="input input-bordered input-sm w-full") }}
+        create_form.password(class="input input-sm w-full") }}
         {% for error in create_form.password.errors %}
         <p class="text-error text-sm">{{ error }}</p>
         {% endfor %}
@@ -163,12 +163,12 @@ block content %}
 
       <div>
         {{ create_form.full_name.label(class="label text-sm") }} {{
-        create_form.full_name(class="input input-bordered input-sm w-full") }}
+        create_form.full_name(class="input input-sm w-full") }}
       </div>
 
       <div>
         {{ create_form.role_id.label(class="label text-sm") }} {{
-        create_form.role_id(class="select select-bordered select-sm w-full")
+        create_form.role_id(class="select select-sm w-full")
         }} {% for error in create_form.role_id.errors %}
         <p class="text-error text-sm">{{ error }}</p>
         {% endfor %}
@@ -176,7 +176,7 @@ block content %}
 
       <div>
         {{ create_form.telegram_chat_id.label(class="label text-sm") }}
-        {{ create_form.telegram_chat_id(class="input input-bordered input-sm w-full", placeholder="e.g. 123456789") }}
+        {{ create_form.telegram_chat_id(class="input input-sm w-full", placeholder="e.g. 123456789") }}
         <p class="text-xs text-base-content/60">
           For account-security notifications — the user finds their own chat ID by messaging the configured
           bot and checking a helper like @userinfobot.
@@ -188,7 +188,7 @@ block content %}
 
       <div>
         {{ create_form.discord_user_id.label(class="label text-sm") }}
-        {{ create_form.discord_user_id(class="input input-bordered input-sm w-full", placeholder="e.g. 123456789012345678") }}
+        {{ create_form.discord_user_id(class="input input-sm w-full", placeholder="e.g. 123456789012345678") }}
         <p class="text-xs text-base-content/60">
           Same purpose as the Telegram Chat ID above, for the Discord bot integration — the user finds their
           own numeric ID via Discord's Developer Mode ("Copy User ID").
@@ -233,12 +233,12 @@ block content %}
 
       <div>
         {{ form.full_name.label(class="label text-sm") }} {{
-        form.full_name(class="input input-bordered input-sm w-full") }}
+        form.full_name(class="input input-sm w-full") }}
       </div>
 
       <div>
         {{ form.role_id.label(class="label text-sm") }} {{
-        form.role_id(class="select select-bordered select-sm w-full") }} {%
+        form.role_id(class="select select-sm w-full") }} {%
         for error in form.role_id.errors %}
         <p class="text-error text-sm">{{ error }}</p>
         {% endfor %}
@@ -251,7 +251,7 @@ block content %}
 
       <div>
         {{ form.new_password.label(class="label text-sm") }} {{
-        form.new_password(class="input input-bordered input-sm w-full") }}
+        form.new_password(class="input input-sm w-full") }}
         <p class="text-sm opacity-70">Leave blank to keep the current password.</p>
         {% for error in form.new_password.errors %}
         <p class="text-error text-sm">{{ error }}</p>
@@ -260,7 +260,7 @@ block content %}
 
       <div>
         {{ form.telegram_chat_id.label(class="label text-sm") }}
-        {{ form.telegram_chat_id(class="input input-bordered input-sm w-full", placeholder="e.g. 123456789") }}
+        {{ form.telegram_chat_id(class="input input-sm w-full", placeholder="e.g. 123456789") }}
         {% for error in form.telegram_chat_id.errors %}
         <p class="text-error text-sm">{{ error }}</p>
         {% endfor %}
@@ -268,7 +268,7 @@ block content %}
 
       <div>
         {{ form.discord_user_id.label(class="label text-sm") }}
-        {{ form.discord_user_id(class="input input-bordered input-sm w-full", placeholder="e.g. 123456789012345678") }}
+        {{ form.discord_user_id(class="input input-sm w-full", placeholder="e.g. 123456789012345678") }}
         {% for error in form.discord_user_id.errors %}
         <p class="text-error text-sm">{{ error }}</p>
         {% endfor %}

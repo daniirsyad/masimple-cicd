@@ -5,7 +5,7 @@
   {{ form.hidden_tag() }}
 
   <div class="rounded-box bg-base-200 p-2" aria-hidden="true">
-    <div class="flex items-center gap-2 rounded-lg bg-base-100 px-3 py-2 text-sm shadow-sm">
+    <div class="flex items-center gap-2 rounded-lg bg-base-100 px-3 py-2 text-sm shadow-xs">
       <span class="menu-preview-icon sidebar-icon grid h-4 w-4 shrink-0 place-items-center [&>svg]:h-4 [&>svg]:w-4"></span>
       <span class="menu-preview-label truncate font-medium"></span>
     </div>
@@ -14,13 +14,13 @@
 
   <div>
     {{ form.label.label(class="label text-sm") }}
-    {{ form.label(class="menu-label-input input input-bordered input-sm w-full", placeholder="e.g. Builders") }}
+    {{ form.label(class="menu-label-input input input-sm w-full", placeholder="e.g. Builders") }}
     {% for error in form.label.errors %}<p class="text-error text-sm">{{ error }}</p>{% endfor %}
   </div>
 
   <div>
     {{ form.icon.label(class="label text-sm") }}
-    {{ form.icon(class="menu-icon-input textarea textarea-bordered textarea-sm w-full font-mono text-xs", rows=3, placeholder='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor">...</svg>') }}
+    {{ form.icon(class="menu-icon-input textarea textarea-sm w-full font-mono text-xs", rows=3, placeholder='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor">...</svg>') }}
     <p class="mt-1 text-xs text-base-content/60">
       Paste SVG markup. Color it with <code>currentColor</code> so it follows light and dark mode.
     </p>
@@ -29,12 +29,12 @@
   <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
     <div>
       {{ form.url.label(class="label text-sm", text="Opens") }}
-      {{ form.url(class="input input-bordered input-sm w-full", placeholder="/builders") }}
+      {{ form.url(class="input input-sm w-full", placeholder="/builders") }}
       <p class="mt-1 text-xs text-base-content/60">Leave empty for a group that only holds sub-items.</p>
     </div>
     <div>
       {{ form.parent_id.label(class="label text-sm", text="Sits under") }}
-      {{ form.parent_id(class="select select-bordered select-sm w-full", disabled=has_children) }}
+      {{ form.parent_id(class="select select-sm w-full", disabled=has_children) }}
       {% if has_children %}
       <p class="mt-1 text-xs text-base-content/60">It has sub-items of its own, so it stays at the top level.</p>
       {% endif %}
@@ -43,7 +43,7 @@
 
   <div>
     {{ form.permission_code.label(class="label text-sm", text="Who can see it") }}
-    {{ form.permission_code(class="select select-bordered select-sm w-full") }}
+    {{ form.permission_code(class="select select-sm w-full") }}
     <p class="mt-1 text-xs text-base-content/60">People without this permission don't see the item.</p>
   </div>
 

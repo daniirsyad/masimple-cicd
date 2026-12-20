@@ -19,7 +19,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
 </p>
 
 {% for entry in connections %}
-<div class="card mt-4 bg-base-100 shadow-sm">
+<div class="card mt-4 bg-base-100 shadow-xs">
   <div class="card-body p-4">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h2 class="card-title text-base">{{ entry.source.name }}</h2>
@@ -85,7 +85,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
   </div>
 </div>
 {% else %}
-<div class="card mt-4 bg-base-100 shadow-sm">
+<div class="card mt-4 bg-base-100 shadow-xs">
   <div class="card-body p-4 text-sm text-base-content/60">No GitHub connections configured yet.</div>
 </div>
 {% endfor %}
@@ -104,7 +104,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
 
       <div>
         {{ create_form.name.label(class="label text-sm") }} {{
-        create_form.name(class="input input-bordered input-sm w-full",
+        create_form.name(class="input input-sm w-full",
         placeholder="e.g. org-main-token") }} {% for error in
         create_form.name.errors %}
         <p class="text-error text-sm">{{ error }}</p>
@@ -113,7 +113,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
 
       <div>
         {{ create_form.token.label(class="label text-sm") }} {{
-        create_form.token(class="input input-bordered input-sm w-full",
+        create_form.token(class="input input-sm w-full",
         autocomplete="new-password") }} {% for error in
         create_form.token.errors %}
         <p class="text-error text-sm">{{ error }}</p>
@@ -152,7 +152,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
 
       <div>
         {{ form.name.label(class="label text-sm") }} {{
-        form.name(class="input input-bordered input-sm w-full") }} {% for
+        form.name(class="input input-sm w-full") }} {% for
         error in form.name.errors %}
         <p class="text-error text-sm">{{ error }}</p>
         {% endfor %}
@@ -160,7 +160,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
 
       <div>
         {{ form.token.label(class="label text-sm") }} {{
-        form.token(class="input input-bordered input-sm w-full",
+        form.token(class="input input-sm w-full",
         autocomplete="new-password") }}
         <p class="mt-1 text-xs text-base-content/60">Leave blank to keep the current token.</p>
       </div>

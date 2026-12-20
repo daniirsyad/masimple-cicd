@@ -19,7 +19,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
   until their provider class exists.
 </p>
 
-<div class="card mt-4 bg-base-100 shadow-sm">
+<div class="card mt-4 bg-base-100 shadow-xs">
   <div class="card-body p-4">
     <div class="mt-2">
       {% set provider_labels = {'dockerhub': 'Docker Hub', 'ghcr': 'GitHub Container Registry', 'harbor': 'Harbor', 'ecr': 'Amazon ECR', 'custom': 'Custom registry'} %}
@@ -78,7 +78,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
 
       <div>
         {{ create_form.name.label(class="label text-sm") }} {{
-        create_form.name(class="input input-bordered input-sm w-full") }} {%
+        create_form.name(class="input input-sm w-full") }} {%
         for error in create_form.name.errors %}
         <p class="text-error text-sm">{{ error }}</p>
         {% endfor %}
@@ -86,17 +86,17 @@ MASIMPLE CICD{% endblock %} {% block content %}
 
       <div>
         {{ create_form.provider_type.label(class="label text-sm") }} {{
-        create_form.provider_type(class="select select-bordered select-sm") }}
+        create_form.provider_type(class="select select-sm") }}
       </div>
 
       <div>
         {{ create_form.username.label(class="label text-sm") }} {{
-        create_form.username(class="input input-bordered input-sm w-full") }}
+        create_form.username(class="input input-sm w-full") }}
       </div>
 
       <div>
         {{ create_form.token.label(class="label text-sm") }} {{
-        create_form.token(class="input input-bordered input-sm w-full",
+        create_form.token(class="input input-sm w-full",
         autocomplete="new-password") }} {% for error in
         create_form.token.errors %}
         <p class="text-error text-sm">{{ error }}</p>
@@ -105,7 +105,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
 
       <div>
         {{ create_form.registry_url.label(class="label text-sm") }} {{
-        create_form.registry_url(class="input input-bordered input-sm
+        create_form.registry_url(class="input input-sm
         w-full") }}
       </div>
 
@@ -138,7 +138,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
 
       <div>
         {{ form.name.label(class="label text-sm") }} {{
-        form.name(class="input input-bordered input-sm w-full") }} {% for
+        form.name(class="input input-sm w-full") }} {% for
         error in form.name.errors %}
         <p class="text-error text-sm">{{ error }}</p>
         {% endfor %}
@@ -146,24 +146,24 @@ MASIMPLE CICD{% endblock %} {% block content %}
 
       <div>
         {{ form.provider_type.label(class="label text-sm") }} {{
-        form.provider_type(class="select select-bordered select-sm") }}
+        form.provider_type(class="select select-sm") }}
       </div>
 
       <div>
         {{ form.username.label(class="label text-sm") }} {{
-        form.username(class="input input-bordered input-sm w-full") }}
+        form.username(class="input input-sm w-full") }}
       </div>
 
       <div>
         {{ form.token.label(class="label text-sm") }} {{
-        form.token(class="input input-bordered input-sm w-full",
+        form.token(class="input input-sm w-full",
         autocomplete="new-password") }}
         <p class="mt-1 text-xs text-base-content/60">Leave blank to keep the current token.</p>
       </div>
 
       <div>
         {{ form.registry_url.label(class="label text-sm") }} {{
-        form.registry_url(class="input input-bordered input-sm w-full") }}
+        form.registry_url(class="input input-sm w-full") }}
       </div>
 
       <div class="modal-action">

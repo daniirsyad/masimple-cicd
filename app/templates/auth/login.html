@@ -44,18 +44,18 @@
           <form method="post" novalidate class="mt-2 flex flex-col gap-3">
             {{ form.hidden_tag() }}
 
-            <label class="form-control">
-              {{ form.username.label(class="label-text text-sm") }} {{
-              form.username(class="input input-bordered input-sm w-full" + ("
+            <label class="flex flex-col">
+              {{ form.username.label(class="text-sm") }} {{
+              form.username(class="input input-sm w-full" + ("
               input-error" if form.username.errors else "")) }} {% for error in
               form.username.errors %}
               <span class="mt-1 text-sm text-error">{{ error }}</span>
               {% endfor %}
             </label>
 
-            <label class="form-control">
-              {{ form.password.label(class="label-text text-sm") }} {{
-              form.password(class="input input-bordered input-sm w-full" + ("
+            <label class="flex flex-col">
+              {{ form.password.label(class="text-sm") }} {{
+              form.password(class="input input-sm w-full" + ("
               input-error" if form.password.errors else "")) }} {% for error in
               form.password.errors %}
               <span class="mt-1 text-sm text-error">{{ error }}</span>

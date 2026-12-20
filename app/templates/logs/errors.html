@@ -2,7 +2,7 @@
 {% block content %}
 <h1 class="text-2xl font-bold">Error Logs</h1>
 
-<div role="tablist" class="tabs tabs-boxed mt-4 w-fit">
+<div role="tablist" class="tabs tabs-box mt-4 w-fit">
   <a role="tab" href="{{ url_for('logs.view_logs') }}" class="tab">Activity</a>
   <a role="tab" class="tab tab-active">Errors</a>
 </div>
@@ -15,7 +15,7 @@
   </span>
 </div>
 {% else %} {% set has_filters = selected_source or date_from or date_to %}
-<div class="card mt-4 bg-base-100 shadow-sm">
+<div class="card mt-4 bg-base-100 shadow-xs">
   <div class="card-body p-4">
     <h2 class="card-title text-base">
       Filters
@@ -24,7 +24,7 @@
     <form method="get" class="mt-2 flex flex-wrap items-end gap-3">
       <div>
         <label class="label text-sm">Source</label>
-        <select name="source" class="select select-bordered select-sm">
+        <select name="source" class="select select-sm">
           <option value="">All</option>
           {% for source_option in sources %}
           <option value="{{ source_option }}" {{ 'selected' if selected_source == source_option else '' }}>
@@ -40,7 +40,7 @@
           type="date"
           name="date_from"
           value="{{ date_from }}"
-          class="input input-bordered input-sm"
+          class="input input-sm"
         />
       </div>
 
@@ -50,7 +50,7 @@
           type="date"
           name="date_to"
           value="{{ date_to }}"
-          class="input input-bordered input-sm"
+          class="input input-sm"
         />
       </div>
 
@@ -122,7 +122,7 @@
 
     <div class="mt-4">
       <div class="label text-sm">Message</div>
-      <pre class="max-h-40 overflow-auto rounded bg-base-300 p-2 text-xs whitespace-pre-wrap">{{ log.message }}</pre>
+      <pre class="max-h-40 overflow-auto rounded-sm bg-base-300 p-2 text-xs whitespace-pre-wrap">{{ log.message }}</pre>
     </div>
 
     <div class="mt-4">
@@ -164,7 +164,7 @@
         {% endif %}
       </div>
       {% if log.traceback %}
-      <pre id="traceback-{{ log.id }}" class="max-h-96 overflow-auto rounded bg-base-300 p-2 text-xs whitespace-pre-wrap">{{ log.traceback }}</pre>
+      <pre id="traceback-{{ log.id }}" class="max-h-96 overflow-auto rounded-sm bg-base-300 p-2 text-xs whitespace-pre-wrap">{{ log.traceback }}</pre>
       {% else %}
       <p class="text-xs text-base-content/60">No traceback captured for this error.</p>
       {% endif %}

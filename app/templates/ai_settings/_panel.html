@@ -7,7 +7,7 @@
   them will show a clear "not implemented yet" error until they're wired up.
 </p>
 
-<div class="card mt-4 bg-base-100 shadow-sm">
+<div class="card mt-4 bg-base-100 shadow-xs">
   <div class="card-body p-0">
     {# collapse-arrow, checkbox-driven (no JS needed) — same pattern as
        Documentation's Filters section. Collapsed by default: informational
@@ -69,7 +69,7 @@
           all, which keeps its job (and token usage) down to just the
           Description:
         </p>
-        <pre class="mt-2 overflow-x-auto rounded bg-base-200 p-3 text-xs">fix: resolve pagination bug in Checkout Flow (Bug Fix)</pre>
+        <pre class="mt-2 overflow-x-auto rounded-sm bg-base-200 p-3 text-xs">fix: resolve pagination bug in Checkout Flow (Bug Fix)</pre>
         <ul class="mt-1 list-inside list-disc text-xs text-base-content/60">
           <li>Bump Type → <code>patch</code> (the <code>fix:</code> prefix)</li>
           <li>Object → <code>Checkout Flow</code> (spelled out directly)</li>
@@ -83,7 +83,7 @@
           neatly fit <code>feat</code>/<code>fix</code>, or you just want
           to be unambiguous about it:
         </p>
-        <pre class="mt-2 overflow-x-auto rounded bg-base-200 p-3 text-xs">minor: add discount code support to Checkout Flow (New Program)</pre>
+        <pre class="mt-2 overflow-x-auto rounded-sm bg-base-200 p-3 text-xs">minor: add discount code support to Checkout Flow (New Program)</pre>
         <ul class="mt-1 list-inside list-disc text-xs text-base-content/60">
           <li>Bump Type → <code>minor</code> (the explicit prefix — wins over any other signal)</li>
           <li>Object → <code>Checkout Flow</code> (spelled out directly)</li>
@@ -95,7 +95,7 @@
           A vaguer message leaves more for the AI to work out (and costs
           more tokens doing it):
         </p>
-        <pre class="mt-2 overflow-x-auto rounded bg-base-200 p-3 text-xs">patched some stuff in the flow</pre>
+        <pre class="mt-2 overflow-x-auto rounded-sm bg-base-200 p-3 text-xs">patched some stuff in the flow</pre>
         <ul class="mt-1 list-inside list-disc text-xs text-base-content/60">
           <li>Bump Type → <code>patch</code> (default guess — no recognized prefix)</li>
           <li>Object and Change Type → the AI has to guess both from context</li>
@@ -106,7 +106,7 @@
   </div>
 </div>
 
-<div class="card mt-4 bg-base-100 shadow-sm">
+<div class="card mt-4 bg-base-100 shadow-xs">
   <div class="card-body p-0">
     <div class="collapse collapse-arrow">
       <input type="checkbox" {{ 'checked' if open_test_panel else '' }} />
@@ -132,7 +132,7 @@
 
           <div>
             {{ test_form.commit_messages.label(class="label text-sm") }}
-            {{ test_form.commit_messages(class="textarea textarea-bordered textarea-sm w-full font-mono", rows=5, placeholder="feat: add discount code support to Checkout Flow\nfix: correct off-by-one in pagination") }}
+            {{ test_form.commit_messages(class="textarea textarea-sm w-full font-mono", rows=5, placeholder="feat: add discount code support to Checkout Flow\nfix: correct off-by-one in pagination") }}
             {% for error in test_form.commit_messages.errors %}
             <p class="text-error text-sm">{{ error }}</p>
             {% endfor %}
@@ -144,7 +144,7 @@
         </form>
 
         {% if test_result %}
-        <div class="mt-4 rounded border border-base-300 bg-base-200 p-3">
+        <div class="mt-4 rounded-sm border border-base-300 bg-base-200 p-3">
           <p class="text-sm font-semibold">Result</p>
           <dl class="mt-2 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-2 text-sm">
             <dt class="text-base-content/60">Bump Type</dt>
@@ -182,7 +182,7 @@
   </div>
 </div>
 
-<div class="card mt-4 bg-base-100 shadow-sm">
+<div class="card mt-4 bg-base-100 shadow-xs">
   <div class="card-body p-4">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h2 class="card-title text-base">AI Providers</h2>
@@ -230,7 +230,7 @@
   </div>
 </div>
 
-<div class="card mt-4 bg-base-100 shadow-sm">
+<div class="card mt-4 bg-base-100 shadow-xs">
   <div class="card-body p-4">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h2 class="card-title text-base">Prompt Templates</h2>
@@ -293,12 +293,12 @@
 
       <div>
         {{ provider_create_form.provider_type.label(class="label text-sm") }}
-        {{ provider_create_form.provider_type(class="select select-bordered select-sm") }}
+        {{ provider_create_form.provider_type(class="select select-sm") }}
       </div>
 
       <div>
         {{ provider_create_form.model_name.label(class="label text-sm") }} {{
-        provider_create_form.model_name(class="input input-bordered
+        provider_create_form.model_name(class="input
         input-sm w-full", placeholder="e.g. qwen-plus") }} {% for error in
         provider_create_form.model_name.errors %}
         <p class="text-error text-sm">{{ error }}</p>
@@ -307,13 +307,13 @@
 
       <div>
         {{ provider_create_form.endpoint_url.label(class="label text-sm") }}
-        {{ provider_create_form.endpoint_url(class="input input-bordered
+        {{ provider_create_form.endpoint_url(class="input
         input-sm w-full") }}
       </div>
 
       <div>
         {{ provider_create_form.api_key.label(class="label text-sm") }} {{
-        provider_create_form.api_key(class="input input-bordered input-sm
+        provider_create_form.api_key(class="input input-sm
         w-full", autocomplete="new-password") }}
         <p class="mt-1 text-xs text-base-content/60">
           Leave blank to fall back to the <code>{PROVIDER}_API_KEY</code>
@@ -359,12 +359,12 @@
 
       <div>
         {{ form.provider_type.label(class="label text-sm") }} {{
-        form.provider_type(class="select select-bordered select-sm") }}
+        form.provider_type(class="select select-sm") }}
       </div>
 
       <div>
         {{ form.model_name.label(class="label text-sm") }} {{
-        form.model_name(class="input input-bordered input-sm w-full") }} {%
+        form.model_name(class="input input-sm w-full") }} {%
         for error in form.model_name.errors %}
         <p class="text-error text-sm">{{ error }}</p>
         {% endfor %}
@@ -372,12 +372,12 @@
 
       <div>
         {{ form.endpoint_url.label(class="label text-sm") }} {{
-        form.endpoint_url(class="input input-bordered input-sm w-full") }}
+        form.endpoint_url(class="input input-sm w-full") }}
       </div>
 
       <div>
         {{ form.api_key.label(class="label text-sm") }} {{
-        form.api_key(class="input input-bordered input-sm w-full",
+        form.api_key(class="input input-sm w-full",
         autocomplete="new-password") }}
         <p class="mt-1 text-xs text-base-content/60">
           {% if provider.encrypted_api_key %}Leave blank to keep the current key.{% else %}Leave blank to fall back to the environment variable.{% endif %}
@@ -443,7 +443,7 @@
 
       <div>
         {{ template_create_form.name.label(class="label text-sm") }} {{
-        template_create_form.name(class="input input-bordered input-sm
+        template_create_form.name(class="input input-sm
         w-full") }} {% for error in template_create_form.name.errors %}
         <p class="text-error text-sm">{{ error }}</p>
         {% endfor %}
@@ -451,8 +451,7 @@
 
       <div>
         {{ template_create_form.template_text.label(class="label text-sm") }}
-        {{ template_create_form.template_text(class="textarea
-        textarea-bordered textarea-sm w-full font-mono", rows=8) }} {% for
+        {{ template_create_form.template_text(class="textarea textarea-sm w-full font-mono", rows=8) }} {% for
         error in template_create_form.template_text.errors %}
         <p class="text-error text-sm">{{ error }}</p>
         {% endfor %}
@@ -496,7 +495,7 @@
 
       <div>
         {{ form.name.label(class="label text-sm") }} {{
-        form.name(class="input input-bordered input-sm w-full") }} {% for
+        form.name(class="input input-sm w-full") }} {% for
         error in form.name.errors %}
         <p class="text-error text-sm">{{ error }}</p>
         {% endfor %}
@@ -504,7 +503,7 @@
 
       <div>
         {{ form.template_text.label(class="label text-sm") }} {{
-        form.template_text(class="textarea textarea-bordered textarea-sm
+        form.template_text(class="textarea textarea-sm
         w-full font-mono", rows=8) }} {% for error in
         form.template_text.errors %}
         <p class="text-error text-sm">{{ error }}</p>

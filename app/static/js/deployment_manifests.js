@@ -101,7 +101,7 @@ onPageReady(() => {
       if (asTabs) {
         const tabs = document.createElement("div");
         tabs.role = "tablist";
-        tabs.className = "tabs tabs-bordered mb-2";
+        tabs.className = "tabs tabs-border mb-2";
         list.forEach((step, index) => {
           const tab = document.createElement("button");
           tab.type = "button";
@@ -413,12 +413,12 @@ onPageReady(() => {
 
     const key = document.createElement("input");
     key.type = "text";
-    key.className = "find-images-key input input-bordered input-xs w-full font-mono";
+    key.className = "find-images-key input input-xs w-full font-mono";
     key.value = image.key;
     key.setAttribute("aria-label", "Placeholder name");
 
     const builder = document.createElement("select");
-    builder.className = "find-images-builder select select-bordered select-xs w-full";
+    builder.className = "find-images-builder select select-xs w-full";
     builder.setAttribute("aria-label", "Builder");
     const none = document.createElement("option");
     none.value = "";
@@ -548,7 +548,7 @@ onPageReady(() => {
 
           previews.forEach((entry) => {
             const block = document.createElement("div");
-            block.className = "rounded border border-base-300 p-2";
+            block.className = "rounded-sm border border-base-300 p-2";
 
             const title = document.createElement("div");
             title.className = "font-semibold";
@@ -638,7 +638,7 @@ onPageReady(() => {
 
           previews.forEach((entry) => {
             const block = document.createElement("div");
-            block.className = "rounded border border-base-300 p-2";
+            block.className = "rounded-sm border border-base-300 p-2";
 
             const title = document.createElement("div");
             title.className = "font-semibold";
@@ -811,7 +811,7 @@ onPageReady(() => {
     if (server.diff) {
       const more = el("details", "");
       more.append(el("summary", "cursor-pointer", "What Update would change"));
-      more.append(el("pre", "mt-1 max-h-64 overflow-auto rounded bg-base-200 p-2 font-mono text-[0.7rem] leading-snug", server.diff));
+      more.append(el("pre", "mt-1 max-h-64 overflow-auto rounded-sm bg-base-200 p-2 font-mono text-[0.7rem] leading-snug", server.diff));
       details.append(more);
     }
     if (details.childNodes.length) block.append(details);

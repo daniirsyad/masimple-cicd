@@ -2,7 +2,7 @@
 MASIMPLE CICD{% endblock %} {% block content %}
 <h1 class="text-2xl font-bold">Images</h1>
 
-<div class="card mt-4 bg-base-100 shadow-sm">
+<div class="card mt-4 bg-base-100 shadow-xs">
   <div class="card-body p-4">
     <h2 class="card-title text-base">Build Status</h2>
     <div id="images-status-content" class="mt-2">
@@ -11,7 +11,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
   </div>
 </div>
 
-<div class="card mt-4 bg-base-100 shadow-sm">
+<div class="card mt-4 bg-base-100 shadow-xs">
   <div class="card-body p-4">
     <h2 class="card-title text-base">
       Filters
@@ -20,7 +20,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
     <form method="get" class="mt-2 flex flex-wrap items-end gap-3">
       <div>
         <label class="label text-sm">Status</label>
-        <select name="status" class="select select-bordered select-sm">
+        <select name="status" class="select select-sm">
           <option value="">All</option>
           {% for choice in status_choices %}
           <option value="{{ choice }}" {{ 'selected' if selected_status == choice else '' }}>
@@ -37,7 +37,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
 
 <div class="mt-4 flex flex-col gap-4">
   {% for batch in batches %} {% set doc = batch.documentation %}
-  <div class="card bg-base-100 shadow-sm">
+  <div class="card bg-base-100 shadow-xs">
     <div class="card-body p-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-2">
@@ -151,7 +151,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
     </div>
   </div>
   {% else %}
-  <div class="card bg-base-100 shadow-sm">
+  <div class="card bg-base-100 shadow-xs">
     <div class="card-body p-4 text-sm text-base-content/60">No batches found.</div>
   </div>
   {% endfor %}

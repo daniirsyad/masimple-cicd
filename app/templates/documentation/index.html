@@ -6,7 +6,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
   documented once every image in it built and pushed successfully.
 </p>
 
-<div class="card mt-4 bg-base-100 shadow-sm">
+<div class="card mt-4 bg-base-100 shadow-xs">
   <div class="card-body p-0">
     {# collapse-arrow, checkbox-driven (no JS needed) — starts open when a
        filter is already applied (so it's obvious at a glance what's
@@ -23,7 +23,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
           <div class="flex flex-wrap items-end gap-3">
             <div>
               <label class="label text-sm">Version</label>
-              <select name="version_id" class="select select-bordered select-sm">
+              <select name="version_id" class="select select-sm">
                 <option value="">All</option>
                 {% for value, label in versions %}
                 <option value="{{ value }}" {{ 'selected' if selected_version_id == value else '' }}>{{ label }}</option>
@@ -38,13 +38,13 @@ MASIMPLE CICD{% endblock %} {% block content %}
                 name="version_string"
                 value="{{ selected_version_string }}"
                 placeholder="e.g. DEV.2.0"
-                class="input input-bordered input-sm"
+                class="input input-sm"
               />
             </div>
 
             <div>
               <label class="label text-sm">Change Type</label>
-              <select name="change_type_id" class="select select-bordered select-sm">
+              <select name="change_type_id" class="select select-sm">
                 <option value="">All</option>
                 {% for value, label in change_type_choices %}
                 <option value="{{ value }}" {{ 'selected' if selected_change_type_id == value else '' }}>{{ label }}</option>
@@ -54,7 +54,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
 
             <div>
               <label class="label text-sm">Built by</label>
-              <select name="built_by" class="select select-bordered select-sm">
+              <select name="built_by" class="select select-sm">
                 <option value="">All</option>
                 {% for value, label in built_by_choices %}
                 <option value="{{ value }}" {{ 'selected' if selected_built_by == value else '' }}>{{ label }}</option>
@@ -64,7 +64,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
 
             <div>
               <label class="label text-sm">Status</label>
-              <select name="status" class="select select-bordered select-sm">
+              <select name="status" class="select select-sm">
                 <option value="">All</option>
                 <option value="documented" {{ 'selected' if selected_status == 'documented' else '' }}>Documented</option>
                 <option value="pending" {{ 'selected' if selected_status == 'pending' else '' }}>Documentation Pending</option>
@@ -73,12 +73,12 @@ MASIMPLE CICD{% endblock %} {% block content %}
 
             <div>
               <label class="label text-sm">From</label>
-              <input type="date" name="date_from" value="{{ date_from }}" class="input input-bordered input-sm" />
+              <input type="date" name="date_from" value="{{ date_from }}" class="input input-sm" />
             </div>
 
             <div>
               <label class="label text-sm">To</label>
-              <input type="date" name="date_to" value="{{ date_to }}" class="input input-bordered input-sm" />
+              <input type="date" name="date_to" value="{{ date_to }}" class="input input-sm" />
             </div>
           </div>
 
@@ -95,7 +95,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
             <div id="doc-filter-object" class="relative">
               <div
                 id="doc-filter-object-pills"
-                class="flex min-h-[2rem] flex-wrap items-center gap-1 rounded-btn border border-base-300 bg-base-100 px-2 py-1"
+                class="flex min-h-[2rem] flex-wrap items-center gap-1 rounded-field border border-base-300 bg-base-100 px-2 py-1"
               >
                 {% for obj in selected_objects %}
                 <span
@@ -118,7 +118,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
                 <input
                   type="text"
                   id="doc-filter-object-search"
-                  class="min-w-[8rem] grow border-none bg-transparent p-0 text-sm focus:outline-none"
+                  class="min-w-[8rem] grow border-none bg-transparent p-0 text-sm focus:outline-hidden"
                   placeholder="{{ 'Search Objects...' if not selected_objects else '' }}"
                   autocomplete="off"
                 />
@@ -144,7 +144,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
   </div>
 </div>
 
-<div class="card mt-4 bg-base-100 shadow-sm">
+<div class="card mt-4 bg-base-100 shadow-xs">
   <div class="card-body p-4">
     <div class="overflow-x-auto">
       <table class="table table-sm">

@@ -19,7 +19,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
   on its branch, or a fixed tag. Uploaded charts keep every version, so a manifest can roll back to an older one.
 </p>
 
-<div class="card mt-4 bg-base-100 shadow-sm">
+<div class="card mt-4 bg-base-100 shadow-xs">
   <div class="card-body p-4">
     <div class="mt-2">
       <table class="table entry-table">
@@ -158,7 +158,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
 {% macro git_chart_fields(form) %}
 <div>
   {{ form.repository_id.label(class="label text-sm") }}
-  {{ form.repository_id(class="git-chart-repo select select-bordered select-sm w-full") }}
+  {{ form.repository_id(class="git-chart-repo select select-sm w-full") }}
   {% for error in form.repository_id.errors %}
   <p class="text-error text-sm">{{ error }}</p>
   {% endfor %}
@@ -173,7 +173,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
 </div>
 <div>
   {{ form.git_ref.label(class="label text-sm") }}
-  {{ form.git_ref(class="git-chart-ref input input-bordered input-sm w-full font-mono", list=form.git_ref.id ~ "-options", autocomplete="off", placeholder="main") }}
+  {{ form.git_ref(class="git-chart-ref input input-sm w-full font-mono", list=form.git_ref.id ~ "-options", autocomplete="off", placeholder="main") }}
   <datalist id="{{ form.git_ref.id }}-options" class="git-chart-refs"></datalist>
   {% for error in form.git_ref.errors %}
   <p class="text-error text-sm">{{ error }}</p>
@@ -182,7 +182,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
 </div>
 <div>
   {{ form.chart_path.label(class="label text-sm") }}
-  {{ form.chart_path(class="git-chart-path input input-bordered input-sm w-full font-mono", list=form.chart_path.id ~ "-options", autocomplete="off", placeholder="deploy/charts/web") }}
+  {{ form.chart_path(class="git-chart-path input input-sm w-full font-mono", list=form.chart_path.id ~ "-options", autocomplete="off", placeholder="deploy/charts/web") }}
   <datalist id="{{ form.chart_path.id }}-options" class="git-chart-paths"></datalist>
   {% for error in form.chart_path.errors %}
   <p class="text-error text-sm">{{ error }}</p>

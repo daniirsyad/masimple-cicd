@@ -29,7 +29,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
   {{ version_type_names | tojson }}
 </script>
 
-<div class="card mt-4 bg-base-100 shadow-sm">
+<div class="card mt-4 bg-base-100 shadow-xs">
   <div class="card-body p-4">
     <div>
       <table class="table entry-table">
@@ -105,7 +105,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
 
       <div>
         {{ create_form.name.label(class="label text-sm") }} {{
-        create_form.name(class="input input-bordered input-sm w-full",
+        create_form.name(class="input input-sm w-full",
         placeholder="e.g. backend-service") }} {% for error in
         create_form.name.errors %}
         <p class="text-error text-sm">{{ error }}</p>
@@ -114,8 +114,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
 
       <div class="relative">
         {{ create_form.version_type.label(class="label text-sm") }} {{
-        create_form.version_type(class="version-type-input input
-        input-bordered input-sm w-full", autocomplete="off",
+        create_form.version_type(class="version-type-input input input-sm w-full", autocomplete="off",
         placeholder="e.g. DEV") }}
         <ul class="version-type-dropdown menu absolute z-20 mt-1 hidden max-h-48 w-full flex-nowrap overflow-y-auto rounded-box bg-base-100 p-1 shadow-lg"></ul>
         {% for error in create_form.version_type.errors %}
@@ -126,21 +125,21 @@ MASIMPLE CICD{% endblock %} {% block content %}
       <div class="flex gap-3">
         <div>
           {{ create_form.major.label(class="label text-sm") }} {{
-          create_form.major(class="input input-bordered input-sm w-20") }}
+          create_form.major(class="input input-sm w-20") }}
         </div>
         <div>
           {{ create_form.minor.label(class="label text-sm") }} {{
-          create_form.minor(class="input input-bordered input-sm w-20") }}
+          create_form.minor(class="input input-sm w-20") }}
         </div>
         <div>
           {{ create_form.patch.label(class="label text-sm") }} {{
-          create_form.patch(class="input input-bordered input-sm w-20") }}
+          create_form.patch(class="input input-sm w-20") }}
         </div>
       </div>
 
       <div>
         {{ create_form.linked_version_ids.label(class="label text-sm") }}
-        <div class="grid max-h-40 grid-cols-1 gap-2 overflow-y-auto rounded border border-base-300 p-2 sm:grid-cols-2">
+        <div class="grid max-h-40 grid-cols-1 gap-2 overflow-y-auto rounded-sm border border-base-300 p-2 sm:grid-cols-2">
           {% for subfield in create_form.linked_version_ids %}
           <label class="flex items-center gap-2 text-sm">
             {{ subfield(class="checkbox checkbox-sm") }} {{ subfield.label.text }}
@@ -180,7 +179,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
 
       <div>
         {{ form.name.label(class="label text-sm") }} {{
-        form.name(class="input input-bordered input-sm w-full") }} {% for
+        form.name(class="input input-sm w-full") }} {% for
         error in form.name.errors %}
         <p class="text-error text-sm">{{ error }}</p>
         {% endfor %}
@@ -188,7 +187,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
 
       <div class="relative">
         {{ form.version_type.label(class="label text-sm") }} {{
-        form.version_type(class="version-type-input input input-bordered
+        form.version_type(class="version-type-input input
         input-sm w-full", autocomplete="off") }}
         <ul class="version-type-dropdown menu absolute z-20 mt-1 hidden max-h-48 w-full flex-nowrap overflow-y-auto rounded-box bg-base-100 p-1 shadow-lg"></ul>
         {% for error in form.version_type.errors %}
@@ -199,21 +198,21 @@ MASIMPLE CICD{% endblock %} {% block content %}
       <div class="flex gap-3">
         <div>
           {{ form.major.label(class="label text-sm") }} {{
-          form.major(class="input input-bordered input-sm w-20") }}
+          form.major(class="input input-sm w-20") }}
         </div>
         <div>
           {{ form.minor.label(class="label text-sm") }} {{
-          form.minor(class="input input-bordered input-sm w-20") }}
+          form.minor(class="input input-sm w-20") }}
         </div>
         <div>
           {{ form.patch.label(class="label text-sm") }} {{
-          form.patch(class="input input-bordered input-sm w-20") }}
+          form.patch(class="input input-sm w-20") }}
         </div>
       </div>
 
       <div>
         {{ form.linked_version_ids.label(class="label text-sm") }}
-        <div class="grid max-h-40 grid-cols-1 gap-2 overflow-y-auto rounded border border-base-300 p-2 sm:grid-cols-2">
+        <div class="grid max-h-40 grid-cols-1 gap-2 overflow-y-auto rounded-sm border border-base-300 p-2 sm:grid-cols-2">
           {% for subfield in form.linked_version_ids %}
           <label class="flex items-center gap-2 text-sm">
             {{ subfield(class="checkbox checkbox-sm") }} {{ subfield.label.text }}

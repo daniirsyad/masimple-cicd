@@ -5,7 +5,7 @@ block content %}
 </h1>
 
 {% if awaiting_review_step_runs %}
-<div class="mt-4 card border border-warning bg-warning/10 shadow-sm">
+<div class="mt-4 card border border-warning bg-warning/10 shadow-xs">
   <div class="card-body p-4">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h2 class="card-title text-base">
@@ -29,18 +29,18 @@ block content %}
 {% endif %}
 
 <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-  <div class="stat rounded-box bg-base-100 shadow">
+  <div class="stat rounded-box bg-base-100 shadow-sm">
     <div class="stat-figure text-primary [&>svg]:h-8 [&>svg]:w-8">{{ active_users_icon | safe }}</div>
     <div class="stat-title">Active Users</div>
     <div class="stat-value">{{ active_users_count }}</div>
   </div>
-  <div class="stat rounded-box bg-base-100 shadow">
+  <div class="stat rounded-box bg-base-100 shadow-sm">
     <div class="stat-figure text-primary [&>svg]:h-8 [&>svg]:w-8">{{ roles_icon | safe }}</div>
     <div class="stat-title">Roles</div>
     <div class="stat-value">{{ roles_count }}</div>
   </div>
   {% for stat in module_stats %}
-  <a href="{{ stat.url }}" class="stat rounded-box bg-base-100 shadow transition hover:shadow-md">
+  <a href="{{ stat.url }}" class="stat rounded-box bg-base-100 shadow-sm transition hover:shadow-md">
     <div class="stat-figure text-primary [&>svg]:h-8 [&>svg]:w-8">{{ stat.icon | safe }}</div>
     <div class="stat-title">{{ stat.label }}</div>
     <div class="stat-value">{{ stat.value }}</div>
@@ -51,7 +51,7 @@ block content %}
 {% if engine_status is not none or deployment_engine_status is not none or recent_errors_count is not none %}
 <div class="mt-4 flex flex-wrap gap-4">
   {% if engine_status is not none %}
-  <a href="{{ url_for('builders.index') }}" class="card bg-base-100 shadow-sm transition hover:shadow-md">
+  <a href="{{ url_for('builders.index') }}" class="card bg-base-100 shadow-xs transition hover:shadow-md">
     <div class="card-body flex-row items-center gap-3 p-4">
       <span
         class="inline-block h-2.5 w-2.5 rounded-full {{ 'bg-warning animate-pulse' if engine_status.busy else 'bg-success' }}"
@@ -65,7 +65,7 @@ block content %}
     </div>
   </a>
   {% endif %} {% if deployment_engine_status is not none %}
-  <a href="{{ url_for('deployment_runs.index') }}" class="card bg-base-100 shadow-sm transition hover:shadow-md">
+  <a href="{{ url_for('deployment_runs.index') }}" class="card bg-base-100 shadow-xs transition hover:shadow-md">
     <div class="card-body flex-row items-center gap-3 p-4">
       <span
         class="inline-block h-2.5 w-2.5 rounded-full {{ 'bg-warning animate-pulse' if deployment_engine_status.busy else 'bg-success' }}"
@@ -79,7 +79,7 @@ block content %}
     </div>
   </a>
   {% endif %} {% if recent_errors_count is not none %}
-  <a href="{{ url_for('logs.view_error_logs') }}" class="card bg-base-100 shadow-sm transition hover:shadow-md">
+  <a href="{{ url_for('logs.view_error_logs') }}" class="card bg-base-100 shadow-xs transition hover:shadow-md">
     <div class="card-body flex-row items-center gap-3 p-4">
       <span
         class="inline-block h-2.5 w-2.5 rounded-full {{ 'bg-error' if recent_errors_count > 0 else 'bg-success' }}"
@@ -94,7 +94,7 @@ block content %}
 </div>
 {% endif %} {% if recent_batches %}
 <h2 class="mt-8 text-xl font-semibold">Recent Builds</h2>
-<div class="card mt-2 bg-base-100 shadow-sm">
+<div class="card mt-2 bg-base-100 shadow-xs">
   <div class="card-body p-4">
     <div class="overflow-x-auto">
       <table class="table table-sm">
@@ -132,7 +132,7 @@ block content %}
 {% endif %}
 
 <h2 class="mt-8 text-xl font-semibold">Recent Activity</h2>
-<div class="card mt-2 bg-base-100 shadow-sm">
+<div class="card mt-2 bg-base-100 shadow-xs">
   <div class="card-body p-4">
     <div class="overflow-x-auto">
       <table class="table table-sm">

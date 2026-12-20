@@ -40,13 +40,13 @@ MASIMPLE CICD{% endblock %}
   <div class="binding-row flex min-w-0 items-center gap-2" data-key="">
     <input type="hidden" name="binding_key" class="binding-key-input" value="" />
     <span class="binding-key-label w-40 shrink-0 truncate font-mono text-xs"></span>
-    <select name="binding_builder_id" class="binding-builder-select select select-bordered select-sm min-w-0 flex-1">
+    <select name="binding_builder_id" class="binding-builder-select select select-sm min-w-0 flex-1">
       <option value="">— Select builder —</option>
       {% for builder in builders %}
       <option value="{{ builder.id }}">{{ builder.name }}</option>
       {% endfor %}
     </select>
-    <select name="binding_pinned_build_id" class="binding-pinned-select select select-bordered select-sm min-w-0 flex-1">
+    <select name="binding_pinned_build_id" class="binding-pinned-select select select-sm min-w-0 flex-1">
       <option value="">Latest successful build</option>
     </select>
   </div>
@@ -211,7 +211,7 @@ MASIMPLE CICD{% endblock %}
 
 <div id="manifest-lists">
 {% for group in groups %}
-<div class="card mt-4 bg-base-100 shadow-sm manifest-group" data-group-name="{{ group.name }}" data-search-card="{{ group.name|lower }}">
+<div class="card mt-4 bg-base-100 shadow-xs manifest-group" data-group-name="{{ group.name }}" data-search-card="{{ group.name|lower }}">
   <div class="card-body p-4">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h2 class="card-title text-base">
@@ -275,7 +275,7 @@ MASIMPLE CICD{% endblock %}
 {% endfor %}
 
 {% if ungrouped %}
-<div class="card mt-4 bg-base-100 shadow-sm" data-search-card="">
+<div class="card mt-4 bg-base-100 shadow-xs" data-search-card="">
   <div class="card-body p-4">
     <h2 class="card-title text-base">
       Ungrouped
@@ -302,7 +302,7 @@ MASIMPLE CICD{% endblock %}
 </div>
 
 {% if not groups and not ungrouped %}
-<div class="card mt-4 bg-base-100 shadow-sm">
+<div class="card mt-4 bg-base-100 shadow-xs">
   <div class="card-body p-4">No manifests created yet.</div>
 </div>
 {% endif %}
@@ -324,7 +324,7 @@ MASIMPLE CICD{% endblock %}
 <div class="flex flex-col gap-3">
 <div>
   {{ form.name.label(class="label text-sm") }}
-  {{ form.name(class="input input-bordered input-sm w-full") }}
+  {{ form.name(class="input input-sm w-full") }}
   {% for error in form.name.errors %}
   <p class="text-error text-sm">{{ error }}</p>
   {% endfor %}
@@ -352,7 +352,7 @@ MASIMPLE CICD{% endblock %}
 
 <div class="relative">
   {{ form.group_name.label(class="label text-sm") }}
-  {{ form.group_name(class="group-name-input input input-bordered input-sm w-full", autocomplete="off", placeholder="ungrouped") }}
+  {{ form.group_name(class="group-name-input input input-sm w-full", autocomplete="off", placeholder="ungrouped") }}
   <ul class="group-name-dropdown menu absolute z-20 mt-1 hidden max-h-48 w-full flex-nowrap overflow-y-auto rounded-box bg-base-100 p-1 shadow-lg"></ul>
   {% for error in form.group_name.errors %}
   <p class="text-error text-sm">{{ error }}</p>
@@ -366,7 +366,7 @@ MASIMPLE CICD{% endblock %}
   {% macro helm_field(field, hint=none, extra_class="", placeholder="", readonly=false) %}
   <div class="{{ extra_class }}">
     {{ field.label(class="label text-sm") }}
-    {{ field(class="input input-bordered input-sm w-full", placeholder=placeholder, autocomplete="off", readonly=readonly) }}
+    {{ field(class="input input-sm w-full", placeholder=placeholder, autocomplete="off", readonly=readonly) }}
     {% for error in field.errors %}
     <p class="text-error text-sm">{{ error }}</p>
     {% endfor %}
@@ -378,7 +378,7 @@ MASIMPLE CICD{% endblock %}
 
   <div class="sm:col-span-2">
     <label class="label text-sm" for="{{ form.chart.id }}">Chart</label>
-    <select id="{{ form.chart.id }}" name="{{ form.chart.name }}" class="manifest-chart-select select select-bordered select-sm w-full">
+    <select id="{{ form.chart.id }}" name="{{ form.chart.name }}" class="manifest-chart-select select select-sm w-full">
       <option value="">Choose a chart</option>
       {% for group, options in chart_options if options %}
       <optgroup label="{{ group }}">
@@ -404,7 +404,7 @@ MASIMPLE CICD{% endblock %}
   {{ helm_field(form.helm_repo_username, extra_class=repo_class) }}
   <div class="{{ repo_class }}">
     {{ form.helm_repo_password.label(class="label text-sm") }}
-    {{ form.helm_repo_password(class="input input-bordered input-sm w-full", autocomplete="new-password") }}
+    {{ form.helm_repo_password(class="input input-sm w-full", autocomplete="new-password") }}
     <p class="mt-1 text-xs text-base-content/60">
       {{ 'Leave blank to keep the saved one.' if manifest_id else 'Only for a private repository or registry.' }}
     </p>
@@ -460,7 +460,7 @@ MASIMPLE CICD{% endblock %}
       <div tabindex="0" class="dropdown-content z-30 mt-1 w-80 rounded-box border border-base-300 bg-base-100 p-3 shadow-lg">
         <label class="text-xs font-medium">
           Name <span class="font-normal text-base-content/60">(one per image; empty for a single image)</span>
-          <input type="text" class="yaml-placeholder-key input input-bordered input-xs mt-1 w-full font-mono" placeholder="e.g. api" autocomplete="off" />
+          <input type="text" class="yaml-placeholder-key input input-xs mt-1 w-full font-mono" placeholder="e.g. api" autocomplete="off" />
         </label>
         <p class="yaml-placeholder-key-error mt-1 hidden text-xs text-error">Use letters, numbers, dots, dashes or underscores.</p>
         <div class="mt-2 flex gap-2">
@@ -483,7 +483,7 @@ MASIMPLE CICD{% endblock %}
     </div>
   </div>
   <div class="yaml-editor-wrapper yaml-editor-tall min-w-0 overflow-hidden rounded-lg border border-base-300">
-    {{ form.yaml_content(class="yaml-content-input textarea textarea-bordered textarea-sm w-full font-mono", rows="12") }}
+    {{ form.yaml_content(class="yaml-content-input textarea textarea-sm w-full font-mono", rows="12") }}
   </div>
   {% for error in form.yaml_content.errors %}
   <p class="text-error text-sm">{{ error }}</p>

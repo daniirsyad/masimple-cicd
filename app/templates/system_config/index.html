@@ -1,7 +1,7 @@
 {% extends "base.html" %} {% block title %}System Configuration - MASIMPLE CICD{% endblock %} {% block content %}
 <h1 class="text-2xl font-bold">System Configuration</h1>
 
-<div role="tablist" aria-label="Configuration sections" hx-boost="false" class="config-tabs tabs tabs-boxed mt-4 flex w-fit max-w-full flex-nowrap overflow-x-auto">
+<div role="tablist" aria-label="Configuration sections" hx-boost="false" class="config-tabs tabs tabs-box mt-4 flex w-fit max-w-full flex-nowrap overflow-x-auto">
   {% for key, label in tabs %}
   <a
     href="{{ url_for('system_config.index', tab=key) }}"
@@ -22,24 +22,24 @@
   <input type="hidden" name="tab" value="{{ active_tab }}" />
 
   <div id="config-panel-general" role="tabpanel" aria-labelledby="config-tab-general" class="config-panel flex flex-col gap-4 {{ '' if active_tab == 'general' else 'hidden' }}">
-  <div class="card bg-base-100 shadow-sm">
+  <div class="card bg-base-100 shadow-xs">
     <div class="card-body p-4">
       <h2 class="card-title text-base">General</h2>
       <div class="mt-2 flex flex-col gap-4">
-      <div class="form-control">
+      <div class="flex flex-col">
         <label class="label" for="{{ form.timezone.id }}">
-          <span class="label-text">Timezone</span>
+          <span class="text-sm">Timezone</span>
         </label>
-        {{ form.timezone(class="select select-bordered select-sm") }}
+        {{ form.timezone(class="select select-sm") }}
         {% for error in form.timezone.errors %}
         <p class="text-error text-sm">{{ error }}</p>
         {% endfor %}
       </div>
-      <div class="form-control">
+      <div class="flex flex-col">
         <label class="label" for="{{ form.app_base_url.id }}">
-          <span class="label-text">App URL</span>
+          <span class="text-sm">App URL</span>
         </label>
-        {{ form.app_base_url(class="input input-bordered input-sm w-full", placeholder="https://cicd.example.com") }}
+        {{ form.app_base_url(class="input input-sm w-full", placeholder="https://cicd.example.com") }}
         <p class="mt-1 text-xs text-base-content/60">
           This app's own public address, no trailing slash. Optional — when set, Discord bot notifications
           include a clickable button linking straight to the relevant page; when blank, notifications just
@@ -49,10 +49,10 @@
         <p class="text-error text-sm">{{ error }}</p>
         {% endfor %}
       </div>
-      <div class="form-control">
+      <div class="flex flex-col">
         <label class="label cursor-pointer justify-start gap-2" for="{{ form.hide_navbar_title_when_sidebar_open.id }}">
           {{ form.hide_navbar_title_when_sidebar_open(class="checkbox checkbox-sm") }}
-          <span class="label-text">Hide duplicate app title</span>
+          <span class="text-sm">Hide duplicate app title</span>
         </label>
         <p class="mt-1 text-xs text-base-content/60">
           The app title shows in both the top navbar and the sidebar — when
@@ -66,15 +66,15 @@
   </div>
 
   <div id="config-panel-builds" role="tabpanel" aria-labelledby="config-tab-builds" class="config-panel flex flex-col gap-4 {{ '' if active_tab == 'builds' else 'hidden' }}">
-  <div class="card bg-base-100 shadow-sm">
+  <div class="card bg-base-100 shadow-xs">
     <div class="card-body p-4">
       <h2 class="card-title text-base">Builds and deploys</h2>
       <div class="mt-2 flex flex-col gap-4">
-      <div class="form-control">
+      <div class="flex flex-col">
         <label class="label" for="{{ form.build_engine.id }}">
-          <span class="label-text">Build Engine</span>
+          <span class="text-sm">Build Engine</span>
         </label>
-        {{ form.build_engine(class="select select-bordered select-sm") }}
+        {{ form.build_engine(class="select select-sm") }}
         <p class="mt-1 text-xs text-base-content/60">
           Used by the Image Builder to build and push triggered batches. Docker
           needs a reachable Docker daemon (see Docker Host below).
@@ -87,12 +87,12 @@
         <p class="text-error text-sm">{{ error }}</p>
         {% endfor %}
       </div>
-      <div class="form-control {{ '' if form.build_engine.data == 'docker' else 'hidden' }}" data-docker-only>
+      <div class="flex flex-col {{ '' if form.build_engine.data == 'docker' else 'hidden' }}" data-docker-only>
         <label class="label" for="{{ form.docker_host.id }}">
-          <span class="label-text">Docker Host</span>
+          <span class="text-sm">Docker Host</span>
         </label>
         <div class="flex gap-2">
-          {{ form.docker_host(class="input input-bordered input-sm w-full", placeholder="tcp://build-host:2376") }}
+          {{ form.docker_host(class="input input-sm w-full", placeholder="tcp://build-host:2376") }}
           <button type="button" id="test-docker-btn" class="btn btn-sm btn-outline"
                   data-url="{{ url_for('system_config.test_docker') }}">Test Connection</button>
         </div>
@@ -108,11 +108,11 @@
         <p class="text-error text-sm">{{ error }}</p>
         {% endfor %}
       </div>
-      <div class="form-control">
+      <div class="flex flex-col">
         <label class="label" for="{{ form.deployment_status_check_interval_seconds.id }}">
-          <span class="label-text">Deployment Live-Status Check Interval (seconds)</span>
+          <span class="text-sm">Deployment Live-Status Check Interval (seconds)</span>
         </label>
-        {{ form.deployment_status_check_interval_seconds(class="input input-bordered input-sm w-full") }}
+        {{ form.deployment_status_check_interval_seconds(class="input input-sm w-full") }}
         <p class="mt-1 text-xs text-base-content/60">
           How often MASIMPLE CICD re-checks whether each deployed manifest is still actually present on its target
           server(s) — drives the "currently deployed" status shown on Deployment Manifests and gates the Stop
@@ -122,11 +122,11 @@
         <p class="text-error text-sm">{{ error }}</p>
         {% endfor %}
       </div>
-      <div class="form-control">
+      <div class="flex flex-col">
         <label class="label" for="{{ form.commit_log_limit.id }}">
-          <span class="label-text">Commit Log Limit</span>
+          <span class="text-sm">Commit Log Limit</span>
         </label>
-        {{ form.commit_log_limit(class="input input-bordered input-sm w-full") }}
+        {{ form.commit_log_limit(class="input input-sm w-full") }}
         <p class="mt-1 text-xs text-base-content/60">
           Max commits read from git when there's no prior build to diff against — the first build on a
           Builder's branch, or a since-last-build commit that's no longer reachable (force-push/rebase).
@@ -159,7 +159,7 @@
               </svg>
             </button>
           </div>
-          <pre id="{{ id }}" class="docker-guide-tpl mt-1 overflow-x-auto rounded bg-base-300 p-2 text-xs">{{ caller() }}</pre>
+          <pre id="{{ id }}" class="docker-guide-tpl mt-1 overflow-x-auto rounded-sm bg-base-300 p-2 text-xs">{{ caller() }}</pre>
         </div>
         {% endmacro %}
 
@@ -171,13 +171,13 @@
               2376 and hand this app a client certificate. Run steps 1–3 as root on the Docker host.
             </p>
             <div class="mt-2 grid grid-cols-2 gap-2">
-              <label class="form-control">
-                <span class="label-text text-xs">Docker host IP / hostname</span>
-                <input id="docker-guide-host" type="text" class="input input-bordered input-xs" placeholder="192.168.18.16">
+              <label class="flex flex-col">
+                <span class="text-xs">Docker host IP / hostname</span>
+                <input id="docker-guide-host" type="text" class="input input-xs" placeholder="192.168.18.16">
               </label>
-              <label class="form-control">
-                <span class="label-text text-xs">This app's Kubernetes namespace</span>
-                <input id="docker-guide-ns" type="text" class="input input-bordered input-xs" value="default">
+              <label class="flex flex-col">
+                <span class="text-xs">This app's Kubernetes namespace</span>
+                <input id="docker-guide-ns" type="text" class="input input-xs" value="default">
               </label>
             </div>
 
@@ -260,24 +260,24 @@ kubectl -n __NS__ exec deploy/&lt;app-deployment&gt; -- curl -sv --max-time 5 te
   </div>
 
   <div id="config-panel-security" role="tabpanel" aria-labelledby="config-tab-security" class="config-panel flex flex-col gap-4 {{ '' if active_tab == 'security' else 'hidden' }}">
-  <div class="card bg-base-100 shadow-sm">
+  <div class="card bg-base-100 shadow-xs">
     <div class="card-body p-4">
       <h2 class="card-title text-base">Security</h2>
       <div class="mt-2 flex flex-col gap-4">
-      <div class="form-control">
+      <div class="flex flex-col">
         <label class="label" for="{{ form.session_timeout_minutes.id }}">
-          <span class="label-text">Session Timeout (minutes)</span>
+          <span class="text-sm">Session Timeout (minutes)</span>
         </label>
-        {{ form.session_timeout_minutes(class="input input-bordered input-sm w-full") }}
+        {{ form.session_timeout_minutes(class="input input-sm w-full") }}
         {% for error in form.session_timeout_minutes.errors %}
         <p class="text-error text-sm">{{ error }}</p>
         {% endfor %}
       </div>
-        <div class="form-control">
+        <div class="flex flex-col">
           <label class="label" for="{{ form.max_login_attempts.id }}">
-            <span class="label-text">Max Failed Login Attempts</span>
+            <span class="text-sm">Max Failed Login Attempts</span>
           </label>
-          {{ form.max_login_attempts(class="input input-bordered input-sm w-full") }}
+          {{ form.max_login_attempts(class="input input-sm w-full") }}
           <p class="mt-1 text-xs text-base-content/60">
             An account is locked once this many consecutive wrong-password attempts are made against it —
             locking stops guessing outright rather than just slowing it down. A locked account can only be
@@ -294,7 +294,7 @@ kubectl -n __NS__ exec deploy/&lt;app-deployment&gt; -- curl -sv --max-time 5 te
   </div>
 
   <div id="config-panel-notifications" role="tabpanel" aria-labelledby="config-tab-notifications" class="config-panel flex flex-col gap-4 {{ '' if active_tab == 'notifications' else 'hidden' }}">
-  <div class="card bg-base-100 shadow-sm">
+  <div class="card bg-base-100 shadow-xs">
     <div class="card-body p-4">
       <h2 class="card-title text-base">Telegram Integration</h2>
       <p class="text-xs text-base-content/60">
@@ -307,21 +307,21 @@ kubectl -n __NS__ exec deploy/&lt;app-deployment&gt; -- curl -sv --max-time 5 te
       </p>
 
       <div class="mt-2 flex flex-col gap-4">
-        <div class="form-control">
+        <div class="flex flex-col">
           <label class="label cursor-pointer justify-start gap-2" for="{{ form.telegram_notifications_enabled.id }}">
             {{ form.telegram_notifications_enabled(class="checkbox checkbox-sm") }}
-            <span class="label-text">Enable Telegram Notifications</span>
+            <span class="text-sm">Enable Telegram Notifications</span>
           </label>
           <p class="mt-1 text-xs text-base-content/60">
             Off by default so adding a bot token alone doesn't start sending messages.
           </p>
         </div>
 
-        <div class="form-control">
+        <div class="flex flex-col">
           <label class="label" for="{{ form.telegram_bot_token.id }}">
-            <span class="label-text">Telegram Bot Token</span>
+            <span class="text-sm">Telegram Bot Token</span>
           </label>
-          {{ form.telegram_bot_token(class="input input-bordered input-sm w-full font-mono", placeholder="leave blank to keep the current one") }}
+          {{ form.telegram_bot_token(class="input input-sm w-full font-mono", placeholder="leave blank to keep the current one") }}
           <p class="mt-1 text-xs text-base-content/60">
             Write-only — never shown again once saved, same as an AI provider's API key.
           </p>
@@ -330,10 +330,10 @@ kubectl -n __NS__ exec deploy/&lt;app-deployment&gt; -- curl -sv --max-time 5 te
           {% endfor %}
         </div>
 
-        <div class="form-control">
+        <div class="flex flex-col">
           <label class="label cursor-pointer justify-start gap-2" for="{{ form.telegram_bot_commands_enabled.id }}">
             {{ form.telegram_bot_commands_enabled(class="checkbox checkbox-sm") }}
-            <span class="label-text">Enable Telegram Bot Commands (/run, /status)</span>
+            <span class="text-sm">Enable Telegram Bot Commands (/run, /status)</span>
           </label>
           <p class="mt-1 text-xs text-base-content/60">
             Lets a user with their Telegram Chat ID linked (Users page) run and check Workflows straight
@@ -343,11 +343,11 @@ kubectl -n __NS__ exec deploy/&lt;app-deployment&gt; -- curl -sv --max-time 5 te
           </p>
         </div>
 
-        <div class="form-control">
+        <div class="flex flex-col">
           <label class="label" for="{{ form.security_notification_user_id.id }}">
-            <span class="label-text">Security Notification Recipient</span>
+            <span class="text-sm">Security Notification Recipient</span>
           </label>
-          {{ form.security_notification_user_id(class="select select-bordered select-sm w-full") }}
+          {{ form.security_notification_user_id(class="select select-sm w-full") }}
           <p class="mt-1 text-xs text-base-content/60">
             The one user who receives wrong-password/lockout/login alerts for <em>every</em> account, not
             just their own — needs their own Telegram Chat ID and/or Discord User ID set on the Users page
@@ -362,7 +362,7 @@ kubectl -n __NS__ exec deploy/&lt;app-deployment&gt; -- curl -sv --max-time 5 te
     </div>
   </div>
 
-  <div class="card bg-base-100 shadow-sm">
+  <div class="card bg-base-100 shadow-xs">
     <div class="card-body p-4">
       <h2 class="card-title text-base">Discord Integration</h2>
       <p class="text-xs text-base-content/60">
@@ -378,21 +378,21 @@ kubectl -n __NS__ exec deploy/&lt;app-deployment&gt; -- curl -sv --max-time 5 te
       </p>
 
       <div class="mt-2 flex flex-col gap-4">
-        <div class="form-control">
+        <div class="flex flex-col">
           <label class="label cursor-pointer justify-start gap-2" for="{{ form.discord_notifications_enabled.id }}">
             {{ form.discord_notifications_enabled(class="checkbox checkbox-sm") }}
-            <span class="label-text">Enable Discord Notifications</span>
+            <span class="text-sm">Enable Discord Notifications</span>
           </label>
           <p class="mt-1 text-xs text-base-content/60">
             Off by default so adding a bot token alone doesn't start sending messages.
           </p>
         </div>
 
-        <div class="form-control">
+        <div class="flex flex-col">
           <label class="label" for="{{ form.discord_bot_token.id }}">
-            <span class="label-text">Discord Bot Token</span>
+            <span class="text-sm">Discord Bot Token</span>
           </label>
-          {{ form.discord_bot_token(class="input input-bordered input-sm w-full font-mono", placeholder="leave blank to keep the current one") }}
+          {{ form.discord_bot_token(class="input input-sm w-full font-mono", placeholder="leave blank to keep the current one") }}
           <p class="mt-1 text-xs text-base-content/60">
             Write-only — never shown again once saved, same as the Telegram Bot Token above.
           </p>
@@ -401,11 +401,11 @@ kubectl -n __NS__ exec deploy/&lt;app-deployment&gt; -- curl -sv --max-time 5 te
           {% endfor %}
         </div>
 
-        <div class="form-control">
+        <div class="flex flex-col">
           <label class="label" for="{{ form.discord_application_id.id }}">
-            <span class="label-text">Discord Application ID</span>
+            <span class="text-sm">Discord Application ID</span>
           </label>
-          {{ form.discord_application_id(class="input input-bordered input-sm w-full font-mono") }}
+          {{ form.discord_application_id(class="input input-sm w-full font-mono") }}
           <p class="mt-1 text-xs text-base-content/60">
             Not secret — from the same Application's General Information page. Needed to register the "/"
             command menu and to respond to build previews.
@@ -415,10 +415,10 @@ kubectl -n __NS__ exec deploy/&lt;app-deployment&gt; -- curl -sv --max-time 5 te
           {% endfor %}
         </div>
 
-        <div class="form-control">
+        <div class="flex flex-col">
           <label class="label cursor-pointer justify-start gap-2" for="{{ form.discord_bot_commands_enabled.id }}">
             {{ form.discord_bot_commands_enabled(class="checkbox checkbox-sm") }}
-            <span class="label-text">Enable Discord Bot Commands (/run, /status)</span>
+            <span class="text-sm">Enable Discord Bot Commands (/run, /status)</span>
           </label>
           <p class="mt-1 text-xs text-base-content/60">
             Lets a user with their Discord User ID linked (Users page) run and check Workflows straight
@@ -434,15 +434,15 @@ kubectl -n __NS__ exec deploy/&lt;app-deployment&gt; -- curl -sv --max-time 5 te
   </div>
 
   <div id="config-panel-logs" role="tabpanel" aria-labelledby="config-tab-logs" class="config-panel flex flex-col gap-4 {{ '' if active_tab == 'logs' else 'hidden' }}">
-  <div class="card bg-base-100 shadow-sm">
+  <div class="card bg-base-100 shadow-xs">
     <div class="card-body p-4">
       <h2 class="card-title text-base">Log retention</h2>
       <div class="mt-2 flex flex-col gap-4">
-      <div class="form-control">
+      <div class="flex flex-col">
         <label class="label" for="{{ form.activity_log_retention_days.id }}">
-          <span class="label-text">Keep activity logs for (days)</span>
+          <span class="text-sm">Keep activity logs for (days)</span>
         </label>
-        {{ form.activity_log_retention_days(class="input input-bordered input-sm w-full", placeholder="Forever", min="1", max="3650") }}
+        {{ form.activity_log_retention_days(class="input input-sm w-full", placeholder="Forever", min="1", max="3650") }}
         <p class="mt-1 text-xs text-base-content/60">
           Who did what: sign-ins, creates, edits, deletes, builds and deploys. Leave empty to keep them forever.
         </p>
@@ -451,11 +451,11 @@ kubectl -n __NS__ exec deploy/&lt;app-deployment&gt; -- curl -sv --max-time 5 te
         {% endfor %}
       </div>
 
-      <div class="form-control">
+      <div class="flex flex-col">
         <label class="label" for="{{ form.error_log_retention_days.id }}">
-          <span class="label-text">Keep error logs for (days)</span>
+          <span class="text-sm">Keep error logs for (days)</span>
         </label>
-        {{ form.error_log_retention_days(class="input input-bordered input-sm w-full", placeholder="Forever", min="1", max="3650") }}
+        {{ form.error_log_retention_days(class="input input-sm w-full", placeholder="Forever", min="1", max="3650") }}
         <p class="mt-1 text-xs text-base-content/60">
           Failures with their tracebacks. These grow fastest. Leave empty to keep them forever.
         </p>

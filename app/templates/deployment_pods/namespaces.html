@@ -18,7 +18,7 @@
 </div>
 {% include "deployment_pods/_nav.html" %}
 
-<div id="cluster-panel" class="card mt-4 bg-base-100 shadow-sm">
+<div id="cluster-panel" class="card mt-4 bg-base-100 shadow-xs">
   <div class="card-body p-4">
     {% if error %}
     <div class="alert alert-error text-sm">{{ error }}</div>
@@ -66,14 +66,14 @@
       {{ create_form.hidden_tag() }}
       <div>
         {{ create_form.name.label(class="label text-sm") }}
-        {{ create_form.name(class="input input-bordered input-sm w-full") }}
+        {{ create_form.name(class="input input-sm w-full") }}
         {% for error in create_form.name.errors %}
         <p class="text-error text-sm">{{ error }}</p>
         {% endfor %}
       </div>
       <div>
         {{ create_form.labels.label(class="label text-sm") }}
-        {{ create_form.labels(class="textarea textarea-bordered textarea-sm w-full font-mono", rows="4", placeholder="team=platform\nenv=prod") }}
+        {{ create_form.labels(class="textarea textarea-sm w-full font-mono", rows="4", placeholder="team=platform\nenv=prod") }}
         {% for error in create_form.labels.errors %}
         <p class="text-error text-sm">{{ error }}</p>
         {% endfor %}
@@ -101,7 +101,7 @@
       {{ form.hidden_tag() }}
       <div>
         {{ form.labels.label(class="label text-sm") }}
-        {{ form.labels(class="textarea textarea-bordered textarea-sm w-full font-mono", rows="4") }}
+        {{ form.labels(class="textarea textarea-sm w-full font-mono", rows="4") }}
         {% for error in form.labels.errors %}
         <p class="text-error text-sm">{{ error }}</p>
         {% endfor %}

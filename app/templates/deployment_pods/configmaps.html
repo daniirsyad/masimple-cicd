@@ -18,7 +18,7 @@
 </div>
 {% include "deployment_pods/_nav.html" %}
 
-<div id="cluster-panel" class="card mt-4 bg-base-100 shadow-sm">
+<div id="cluster-panel" class="card mt-4 bg-base-100 shadow-xs">
   <div class="card-body p-4">
     {% if error %}
     <div class="alert alert-error text-sm">{{ error }}</div>
@@ -67,14 +67,14 @@
       {{ create_form.hidden_tag() }}
       <div>
         {{ create_form.name.label(class="label text-sm") }}
-        {{ create_form.name(class="input input-bordered input-sm w-full", placeholder="e.g. app-config") }}
+        {{ create_form.name(class="input input-sm w-full", placeholder="e.g. app-config") }}
         {% for error in create_form.name.errors %}
         <p class="text-error text-sm">{{ error }}</p>
         {% endfor %}
       </div>
       <div>
         {{ create_form.namespace.label(class="label text-sm") }}
-        {{ create_form.namespace(class="select select-bordered select-sm w-full") }}
+        {{ create_form.namespace(class="select select-sm w-full") }}
       </div>
       <div class="flex flex-col gap-2">
         <div>
@@ -100,7 +100,7 @@
             Paste KEY=VALUE lines (one per line), then convert them into the fields below.
           </label>
           <textarea
-            class="secret-paste-textarea textarea textarea-bordered textarea-sm w-full font-mono"
+            class="secret-paste-textarea textarea textarea-sm w-full font-mono"
             rows="4"
             placeholder="app.name=my-app&#10;log.level=debug"
           ></textarea>
@@ -130,9 +130,9 @@
                 ✕
               </button>
             </div>
-            {{ subform.key(class="input input-bordered input-sm w-full font-mono mt-1", placeholder="e.g. app.properties") }}
+            {{ subform.key(class="input input-sm w-full font-mono mt-1", placeholder="e.g. app.properties") }}
             <label class="mt-2 block text-xs font-semibold text-base-content/70">Value</label>
-            {{ subform.value(class="textarea textarea-bordered textarea-sm w-full font-mono mt-1", rows="3", placeholder="value") }}
+            {{ subform.value(class="textarea textarea-sm w-full font-mono mt-1", rows="3", placeholder="value") }}
           </div>
           {% endfor %}
         </div>
@@ -156,14 +156,14 @@
               type="text"
               name="create-configmap-entries-__INDEX__-key"
               placeholder="e.g. app.properties"
-              class="input input-bordered input-sm w-full font-mono mt-1"
+              class="input input-sm w-full font-mono mt-1"
             />
             <label class="mt-2 block text-xs font-semibold text-base-content/70">Value</label>
             <textarea
               name="create-configmap-entries-__INDEX__-value"
               placeholder="value"
               rows="3"
-              class="textarea textarea-bordered textarea-sm w-full font-mono mt-1"
+              class="textarea textarea-sm w-full font-mono mt-1"
             ></textarea>
           </div>
         </template>
@@ -217,7 +217,7 @@
             Paste KEY=VALUE lines (one per line), then convert them into the fields below.
           </label>
           <textarea
-            class="secret-paste-textarea textarea textarea-bordered textarea-sm w-full font-mono"
+            class="secret-paste-textarea textarea textarea-sm w-full font-mono"
             rows="4"
             placeholder="app.name=my-app&#10;log.level=debug"
           ></textarea>
@@ -253,9 +253,9 @@
                 ✕
               </button>
             </div>
-            {{ subform.key(class="input input-bordered input-sm w-full font-mono mt-1") }}
+            {{ subform.key(class="input input-sm w-full font-mono mt-1") }}
             <label class="mt-2 block text-xs font-semibold text-base-content/70">Value</label>
-            {{ subform.value(class="textarea textarea-bordered textarea-sm w-full font-mono mt-1", rows="3") }}
+            {{ subform.value(class="textarea textarea-sm w-full font-mono mt-1", rows="3") }}
           </div>
           {% endfor %}
         </div>
@@ -279,14 +279,14 @@
               type="text"
               name="{{ form.entries.name }}-__INDEX__-key"
               placeholder="e.g. app.properties"
-              class="input input-bordered input-sm w-full font-mono mt-1"
+              class="input input-sm w-full font-mono mt-1"
             />
             <label class="mt-2 block text-xs font-semibold text-base-content/70">Value</label>
             <textarea
               name="{{ form.entries.name }}-__INDEX__-value"
               placeholder="value"
               rows="3"
-              class="textarea textarea-bordered textarea-sm w-full font-mono mt-1"
+              class="textarea textarea-sm w-full font-mono mt-1"
             ></textarea>
           </div>
         </template>

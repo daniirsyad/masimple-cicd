@@ -16,7 +16,7 @@
 {% if permission_groups %}{{ list_search("#permission-lists", "permissions", "what it allows, code or role") }}{% endif %}
 <div id="permission-lists" class="mt-4 flex flex-col gap-4">
   {% for group in permission_groups %}
-  <div class="card bg-base-100 shadow-sm" data-search-card="{{ group.label|lower }}">
+  <div class="card bg-base-100 shadow-xs" data-search-card="{{ group.label|lower }}">
     <div class="card-body p-4">
       <h2 class="card-title text-base">
         {{ group.label }}
@@ -73,7 +73,7 @@
 
       <div>
         {{ create_form.code.label(class="label text-sm") }} {{
-        create_form.code(class="input input-bordered input-sm w-full",
+        create_form.code(class="input input-sm w-full",
         placeholder="e.g. reports.view") }} {% for error in
         create_form.code.errors %}
         <p class="text-error text-sm">{{ error }}</p>
@@ -82,7 +82,7 @@
 
       <div>
         {{ create_form.description.label(class="label text-sm") }} {{
-        create_form.description(class="input input-bordered input-sm
+        create_form.description(class="input input-sm
         w-full") }}
       </div>
 
@@ -120,8 +120,7 @@
       {{ form.hidden_tag() }}
 
       <div>
-        {{ form.code.label(class="label text-sm") }} {{ form.code(class="input
-        input-bordered input-sm w-full") }} {% for error in form.code.errors
+        {{ form.code.label(class="label text-sm") }} {{ form.code(class="input input-sm w-full") }} {% for error in form.code.errors
         %}
         <p class="text-error text-sm">{{ error }}</p>
         {% endfor %}
@@ -129,7 +128,7 @@
 
       <div>
         {{ form.description.label(class="label text-sm") }} {{
-        form.description(class="input input-bordered input-sm w-full") }}
+        form.description(class="input input-sm w-full") }}
       </div>
 
       <div class="modal-action">

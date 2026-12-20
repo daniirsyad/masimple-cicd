@@ -14,7 +14,7 @@
     <div class="mt-4 flex flex-wrap items-end gap-2">
       <label class="flex flex-col gap-1 text-sm">
         <span>Wait for pods to be ready</span>
-        <select id="pod-check-wait" class="select select-bordered select-sm">
+        <select id="pod-check-wait" class="select select-sm">
           {% for seconds, label in POD_CHECK_WAIT_CHOICES %}<option value="{{ seconds }}">{{ label }}</option>{% endfor %}
         </select>
       </label>

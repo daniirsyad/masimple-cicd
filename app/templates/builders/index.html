@@ -24,7 +24,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
   </div>
 </div>
 
-<div class="card mt-4 bg-base-100 shadow-sm">
+<div class="card mt-4 bg-base-100 shadow-xs">
   <div class="card-body p-4">
     <h2 class="card-title text-base">Build Status</h2>
     <div id="builder-status-content" class="mt-2">
@@ -33,7 +33,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
   </div>
 </div>
 
-<div class="card mt-4 bg-base-100 shadow-sm">
+<div class="card mt-4 bg-base-100 shadow-xs">
   <div class="card-body p-4">
     <h2 class="card-title text-base">
       Filters
@@ -42,7 +42,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
     <form method="get" class="mt-2 flex items-end gap-3">
       <div>
         <label class="label text-sm">Version</label>
-        <select name="version_id" class="select select-bordered select-sm" onchange="this.form.requestSubmit()">
+        <select name="version_id" class="select select-sm" onchange="this.form.requestSubmit()">
           <option value="">All</option>
           {% for version in versions %}
           <option value="{{ version.id }}" {{ 'selected' if selected_version_id == version.id|string else '' }}>
@@ -168,7 +168,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
 
 <div id="builder-lists">
 {% for group in groups %}
-<div class="card mt-4 bg-base-100 shadow-sm builder-group" data-group-name="{{ group.name }}" data-search-card="{{ group.name|lower }}">
+<div class="card mt-4 bg-base-100 shadow-xs builder-group" data-group-name="{{ group.name }}" data-search-card="{{ group.name|lower }}">
   <div class="card-body p-4">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h2 class="card-title text-base">
@@ -202,7 +202,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
 {% endfor %}
 
 {% if ungrouped %}
-<div class="card mt-4 bg-base-100 shadow-sm" data-search-card="">
+<div class="card mt-4 bg-base-100 shadow-xs" data-search-card="">
   <div class="card-body p-4">
     <h2 class="card-title text-base">
       Ungrouped
@@ -230,7 +230,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
 </div>
 
 {% if not groups and not ungrouped %}
-<div class="card mt-4 bg-base-100 shadow-sm">
+<div class="card mt-4 bg-base-100 shadow-xs">
   <div class="card-body p-4">No builders created yet.</div>
 </div>
 {% endif %}
@@ -250,7 +250,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
 
       <div>
         {{ create_form.name.label(class="label text-sm") }} {{
-        create_form.name(class="input input-bordered input-sm w-full") }} {%
+        create_form.name(class="input input-sm w-full") }} {%
         for error in create_form.name.errors %}
         <p class="text-error text-sm">{{ error }}</p>
         {% endfor %}
@@ -259,37 +259,37 @@ MASIMPLE CICD{% endblock %} {% block content %}
       <div class="flex gap-3">
         <div class="flex-1">
           {{ create_form.version_id.label(class="label text-sm") }} {{
-          create_form.version_id(class="select select-bordered select-sm
+          create_form.version_id(class="select select-sm
           w-full") }}
         </div>
         <div class="flex-1">
           {{ create_form.repository_id.label(class="label text-sm") }} {{
-          create_form.repository_id(class="select select-bordered select-sm
+          create_form.repository_id(class="select select-sm
           w-full repo-select") }}
         </div>
       </div>
 
       <div>
         {{ create_form.default_branch.label(class="label text-sm") }} {{
-        create_form.default_branch(class="select select-bordered
+        create_form.default_branch(class="select
         select-sm w-full branch-select") }}
         <p class="mt-1 text-xs text-base-content/60">Pick a repository above to load its branches.</p>
       </div>
 
       <div>
         {{ create_form.dockerfile_source.label(class="label text-sm") }} {{
-        create_form.dockerfile_source(class="select select-bordered
+        create_form.dockerfile_source(class="select
         select-sm w-full dockerfile-source-select") }}
       </div>
       <div class="dockerfile-repo-fields">
         {{ create_form.dockerfile_path.label(class="label text-sm") }} {{
-        create_form.dockerfile_path(class="input input-bordered input-sm
+        create_form.dockerfile_path(class="input input-sm
         w-full", list="dockerfile-list-create") }}
         <datalist id="dockerfile-list-create" class="dockerfile-datalist"></datalist>
       </div>
       <div class="dockerfile-managed-fields hidden">
         {{ create_form.managed_dockerfile_id.label(class="label text-sm") }} {{
-        create_form.managed_dockerfile_id(class="select select-bordered
+        create_form.managed_dockerfile_id(class="select
         select-sm w-full") }}
         <p class="mt-1 text-xs text-base-content/60">
           <a href="{{ url_for('dockerfiles.index') }}" class="link link-primary" target="_blank">Manage Dockerfiles</a>
@@ -299,8 +299,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
       <div class="flex gap-3">
         <div class="relative flex-1">
           {{ create_form.group_name.label(class="label text-sm") }} {{
-          create_form.group_name(class="group-name-input input
-          input-bordered input-sm w-full", autocomplete="off",
+          create_form.group_name(class="group-name-input input input-sm w-full", autocomplete="off",
           placeholder="ungrouped") }}
           <ul class="group-name-dropdown menu absolute z-20 mt-1 hidden max-h-48 w-full flex-nowrap overflow-y-auto rounded-box bg-base-100 p-1 shadow-lg"></ul>
           {% for error in create_form.group_name.errors %}
@@ -309,7 +308,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
         </div>
         <div class="flex-1">
           {{ create_form.image_name.label(class="label text-sm") }} {{
-          create_form.image_name(class="input input-bordered input-sm
+          create_form.image_name(class="input input-sm
           w-full", placeholder="defaults to the repository name") }}
           {% for error in create_form.image_name.errors %}
           <p class="text-error text-sm">{{ error }}</p>
@@ -319,7 +318,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
 
       <div>
         {{ create_form.registry_target_id.label(class="label text-sm") }} {{
-        create_form.registry_target_id(class="select select-bordered
+        create_form.registry_target_id(class="select
         select-sm w-full") }}
       </div>
 
@@ -377,7 +376,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
 
       <div>
         {{ form.name.label(class="label text-sm") }} {{
-        form.name(class="input input-bordered input-sm w-full") }} {% for
+        form.name(class="input input-sm w-full") }} {% for
         error in form.name.errors %}
         <p class="text-error text-sm">{{ error }}</p>
         {% endfor %}
@@ -386,29 +385,29 @@ MASIMPLE CICD{% endblock %} {% block content %}
       <div class="flex gap-3">
         <div class="flex-1">
           {{ form.version_id.label(class="label text-sm") }} {{
-          form.version_id(class="select select-bordered select-sm w-full") }}
+          form.version_id(class="select select-sm w-full") }}
         </div>
         <div class="flex-1">
           {{ form.repository_id.label(class="label text-sm") }} {{
-          form.repository_id(class="select select-bordered select-sm w-full
+          form.repository_id(class="select select-sm w-full
           repo-select") }}
         </div>
       </div>
 
       <div>
         {{ form.default_branch.label(class="label text-sm") }} {{
-        form.default_branch(class="select select-bordered select-sm w-full
+        form.default_branch(class="select select-sm w-full
         branch-select") }}
       </div>
 
       <div>
         {{ form.dockerfile_source.label(class="label text-sm") }} {{
-        form.dockerfile_source(class="select select-bordered select-sm
+        form.dockerfile_source(class="select select-sm
         w-full dockerfile-source-select") }}
       </div>
       <div class="dockerfile-repo-fields">
         {{ form.dockerfile_path.label(class="label text-sm") }} {{
-        form.dockerfile_path(class="input input-bordered input-sm w-full",
+        form.dockerfile_path(class="input input-sm w-full",
         list="dockerfile-list-" ~ builder.id) }}
         <datalist id="dockerfile-list-{{ builder.id }}" class="dockerfile-datalist">
           {% for path in repo_info_by_builder[builder.id].dockerfiles %}
@@ -418,7 +417,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
       </div>
       <div class="dockerfile-managed-fields hidden">
         {{ form.managed_dockerfile_id.label(class="label text-sm") }} {{
-        form.managed_dockerfile_id(class="select select-bordered select-sm
+        form.managed_dockerfile_id(class="select select-sm
         w-full") }}
         <p class="mt-1 text-xs text-base-content/60">
           <a href="{{ url_for('dockerfiles.index') }}" class="link link-primary" target="_blank">Manage Dockerfiles</a>
@@ -428,7 +427,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
       <div class="flex gap-3">
         <div class="relative flex-1">
           {{ form.group_name.label(class="label text-sm") }} {{
-          form.group_name(class="group-name-input input input-bordered
+          form.group_name(class="group-name-input input
           input-sm w-full", autocomplete="off", placeholder="ungrouped") }}
           <ul class="group-name-dropdown menu absolute z-20 mt-1 hidden max-h-48 w-full flex-nowrap overflow-y-auto rounded-box bg-base-100 p-1 shadow-lg"></ul>
           {% for error in form.group_name.errors %}
@@ -437,7 +436,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
         </div>
         <div class="flex-1">
           {{ form.image_name.label(class="label text-sm") }} {{
-          form.image_name(class="input input-bordered input-sm w-full",
+          form.image_name(class="input input-sm w-full",
           placeholder="defaults to the repository name") }}
           {% for error in form.image_name.errors %}
           <p class="text-error text-sm">{{ error }}</p>
@@ -447,7 +446,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
 
       <div>
         {{ form.registry_target_id.label(class="label text-sm") }} {{
-        form.registry_target_id(class="select select-bordered select-sm
+        form.registry_target_id(class="select select-sm
         w-full") }}
       </div>
 
@@ -471,13 +470,13 @@ MASIMPLE CICD{% endblock %} {% block content %}
               type="text"
               name="build_arg_key"
               value="{{ key }}"
-              class="input input-bordered input-sm w-1/3"
+              class="input input-sm w-1/3"
             />
             <input
               type="text"
               name="build_arg_value"
               value="{{ value }}"
-              class="input input-bordered input-sm flex-1"
+              class="input input-sm flex-1"
             />
             <button type="button" class="btn btn-sm btn-ghost" onclick="this.closest('div').remove()">
               &times;
@@ -549,11 +548,11 @@ MASIMPLE CICD{% endblock %} {% block content %}
         </button>
         <span id="build-trigger-preview-status" class="text-xs text-base-content/60"></span>
       </div>
-      <ul id="build-trigger-preview-commits" class="hidden max-h-40 overflow-auto rounded bg-base-200 p-2 font-mono text-xs"></ul>
+      <ul id="build-trigger-preview-commits" class="hidden max-h-40 overflow-auto rounded-sm bg-base-200 p-2 font-mono text-xs"></ul>
 
       <div>
         <label class="label text-sm">Bump Type</label>
-        <select id="build-trigger-bump-type" name="bump_type" class="select select-bordered select-sm" required>
+        <select id="build-trigger-bump-type" name="bump_type" class="select select-sm" required>
           <option value="" selected disabled>— Select —</option>
           {% for bump_type in bump_types %}
           <option value="{{ bump_type }}">{{ bump_type }}</option>
@@ -567,7 +566,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
         <input
           type="text"
           id="build-trigger-object-input"
-          class="input input-bordered input-sm w-full"
+          class="input input-sm w-full"
           autocomplete="off"
           placeholder="Search existing Objects, or type a new one and press Enter"
         />
@@ -589,7 +588,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
 
       <div>
         <label class="label text-sm">Change Type</label>
-        <select id="build-trigger-change-type" name="change_type_id" class="select select-bordered select-sm w-full" required>
+        <select id="build-trigger-change-type" name="change_type_id" class="select select-sm w-full" required>
           <option value="" selected disabled>— Select —</option>
           {% for value, label in change_type_choices %}
           <option value="{{ value }}">{{ label }}</option>
@@ -599,7 +598,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
 
       <div>
         <label class="label text-sm">Additional Description</label>
-        <textarea id="build-trigger-additional-description" name="additional_description" class="textarea textarea-bordered textarea-sm w-full" rows="4"></textarea>
+        <textarea id="build-trigger-additional-description" name="additional_description" class="textarea textarea-sm w-full" rows="4"></textarea>
         <p class="mt-1 text-xs text-base-content/60">
           Combined automatically with an AI-generated summary once the build succeeds — you can edit the result afterward on the Documentation page.
         </p>

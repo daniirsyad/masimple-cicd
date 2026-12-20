@@ -53,7 +53,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
 
 <div id="workflow-lists">
   {% for group_name, group_workflows in groups %}
-  <div class="workflow-group card mt-4 bg-base-100 shadow-sm" data-search-card="{{ (group_name or '')|lower }}">
+  <div class="workflow-group card mt-4 bg-base-100 shadow-xs" data-search-card="{{ (group_name or '')|lower }}">
     <div class="card-body p-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="flex items-baseline gap-2 text-lg font-bold">
@@ -151,7 +151,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
     </div>
   </div>
   {% else %}
-  <div class="card mt-4 bg-base-100 shadow-sm">
+  <div class="card mt-4 bg-base-100 shadow-xs">
     <div class="card-body p-4"><p class="text-sm text-base-content/60">No workflows yet.</p></div>
   </div>
   {% endfor %}
@@ -208,18 +208,17 @@ MASIMPLE CICD{% endblock %} {% block content %}
     <form method="POST" action="{{ url_for('workflows.create_workflow') }}" class="mt-4 flex flex-col gap-3">
       {{ create_form.hidden_tag() }}
       <div>
-        {{ create_form.name.label(class="label text-sm") }} {{ create_form.name(class="input input-bordered
+        {{ create_form.name.label(class="label text-sm") }} {{ create_form.name(class="input
         input-sm w-full") }} {% for error in create_form.name.errors %}
         <p class="mt-1 text-xs text-error">{{ error }}</p>
         {% endfor %}
       </div>
       <div>
-        {{ create_form.description.label(class="label text-sm") }} {{ create_form.description(class="textarea
-        textarea-bordered textarea-sm w-full", rows=2) }}
+        {{ create_form.description.label(class="label text-sm") }} {{ create_form.description(class="textarea textarea-sm w-full", rows=2) }}
       </div>
       <div>
         {{ create_form.group_name.label(class="label text-sm") }}
-        {{ create_form.group_name(class="input input-bordered input-sm w-full", list="workflow-group-names", autocomplete="off", placeholder="e.g. Checkout") }}
+        {{ create_form.group_name(class="input input-sm w-full", list="workflow-group-names", autocomplete="off", placeholder="e.g. Checkout") }}
         {% for error in create_form.group_name.errors %}
         <p class="mt-1 text-xs text-error">{{ error }}</p>
         {% endfor %}
@@ -227,11 +226,11 @@ MASIMPLE CICD{% endblock %} {% block content %}
       </div>
       <label class="label cursor-pointer justify-start gap-2">
         {{ create_form.is_active(class="checkbox checkbox-sm") }}
-        <span class="label-text">{{ create_form.is_active.label.text }}</span>
+        <span class="text-sm">{{ create_form.is_active.label.text }}</span>
       </label>
       <div>
         <span class="label text-sm">{{ create_form.allowed_role_ids.label.text }}</span>
-        <div class="max-h-32 overflow-y-auto rounded border border-base-300 p-2">
+        <div class="max-h-32 overflow-y-auto rounded-sm border border-base-300 p-2">
           {% for subfield in create_form.allowed_role_ids %}
           <label class="flex items-center gap-2 py-0.5 text-sm">
             {{ subfield(class="checkbox checkbox-sm") }} {{ subfield.label.text }}

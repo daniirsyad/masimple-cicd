@@ -12,7 +12,7 @@ CICD{% endblock %} {% block content %}
 <div class="mt-4 flex flex-col gap-4">
   {% for step_run in step_runs %} {{ macros.workflow_review_card(step_run, review_forms[step_run.id],
   show_workflow_name=True) }} {% else %}
-  <div class="card bg-base-100 shadow-sm">
+  <div class="card bg-base-100 shadow-xs">
     <div class="card-body p-4">
       <p class="text-sm text-base-content/60">Nothing awaiting review.</p>
     </div>

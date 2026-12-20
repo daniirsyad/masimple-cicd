@@ -36,7 +36,7 @@
 {% endif %}
 
 {% if sequence_runs %}
-<div class="card mt-4 bg-base-100 shadow-sm">
+<div class="card mt-4 bg-base-100 shadow-xs">
   <div class="card-body p-4">
     <h2 class="card-title text-base">Run in order</h2>
     <p class="text-sm text-base-content/60">
@@ -67,7 +67,7 @@
   data-status-url="{{ url_for('workflows.run_status', run_id=run.id) }}"
   data-has-awaiting-review="{{ 'true' if review_step_run else 'false' }}"
   data-initial-status="{{ run.status }}"
-  class="card mt-4 bg-base-100 shadow-sm"
+  class="card mt-4 bg-base-100 shadow-xs"
 >
   <div class="card-body p-4">
     <h2 class="card-title text-base">Steps</h2>

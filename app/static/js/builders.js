@@ -74,8 +74,8 @@ onPageReady(() => {
       const row = document.createElement("div");
       row.className = "flex items-center gap-2";
       row.innerHTML =
-        '<input type="text" name="build_arg_key" placeholder="KEY" class="input input-bordered input-sm w-1/3" />' +
-        '<input type="text" name="build_arg_value" placeholder="value" class="input input-bordered input-sm flex-1" />' +
+        '<input type="text" name="build_arg_key" placeholder="KEY" class="input input-sm w-1/3" />' +
+        '<input type="text" name="build_arg_value" placeholder="value" class="input input-sm flex-1" />' +
         '<button type="button" class="btn btn-sm btn-ghost">&times;</button>';
       row.querySelector("button").addEventListener("click", () => row.remove());
       container.appendChild(row);
@@ -554,7 +554,7 @@ onPageReady(() => {
           <progress id="builder-status-progress-bar" class="progress progress-warning w-full"></progress>
           <span id="builder-status-progress" class="whitespace-nowrap text-xs text-base-content/60"></span>
         </div>
-        <pre id="builder-status-log" class="mt-2 h-40 min-h-20 resize-y overflow-auto rounded bg-base-300 p-2 text-xs whitespace-pre-wrap"></pre>
+        <pre id="builder-status-log" class="mt-2 h-40 min-h-20 resize-y overflow-auto rounded-sm bg-base-300 p-2 text-xs whitespace-pre-wrap"></pre>
       `;
     }
 

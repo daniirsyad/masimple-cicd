@@ -29,7 +29,7 @@
   <select
     id="cluster-namespace"
     name="namespace"
-    class="select select-bordered select-sm min-w-60 font-semibold"
+    class="select select-sm min-w-60 font-semibold"
     onchange="this.form.requestSubmit()"
   >
     <option value="">All namespaces</option>
@@ -44,7 +44,7 @@
 </form>
 {% endif %}
 
-<div class="tabs tabs-boxed mt-4 mb-2 flex flex-nowrap overflow-x-auto">
+<div class="tabs tabs-box mt-4 mb-2 flex flex-nowrap overflow-x-auto">
   {{ cluster_tab(url_for('deployment_pods.list_pods', server_id=server.id, **ns_args), 'Pods', active_kind == 'pods') }}
   {{ cluster_tab(url_for('deployment_pods.namespaces', server_id=server.id, **ns_args), 'Namespaces', active_kind == 'namespaces', namespaced=False) }}
   {{ cluster_tab(url_for('deployment_pods.secrets', server_id=server.id, **ns_args), 'Secrets', active_kind == 'secrets') }}

@@ -29,7 +29,7 @@ workflow.name }} - Workflows - MASIMPLE CICD{% endblock %} {% block content %}
   </div>
 </div>
 
-<div class="card mt-4 bg-base-100 shadow-sm">
+<div class="card mt-4 bg-base-100 shadow-xs">
   <div class="card-body p-4">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h2 class="card-title text-base">Steps</h2>
@@ -114,7 +114,7 @@ workflow.name }} - Workflows - MASIMPLE CICD{% endblock %} {% block content %}
   </div>
 </div>
 
-<div class="card mt-4 bg-base-100 shadow-sm">
+<div class="card mt-4 bg-base-100 shadow-xs">
   <div class="card-body p-4">
     <h2 class="card-title text-base">Recent Runs</h2>
     {% if runs %}
@@ -157,18 +157,17 @@ workflow.name }} - Workflows - MASIMPLE CICD{% endblock %} {% block content %}
     <form method="POST" action="{{ url_for('workflows.edit_workflow', workflow_id=workflow.id) }}" class="mt-4 flex flex-col gap-3">
       {{ edit_form.hidden_tag() }}
       <div>
-        {{ edit_form.name.label(class="label text-sm") }} {{ edit_form.name(class="input input-bordered input-sm
+        {{ edit_form.name.label(class="label text-sm") }} {{ edit_form.name(class="input input-sm
         w-full") }} {% for error in edit_form.name.errors %}
         <p class="mt-1 text-xs text-error">{{ error }}</p>
         {% endfor %}
       </div>
       <div>
-        {{ edit_form.description.label(class="label text-sm") }} {{ edit_form.description(class="textarea
-        textarea-bordered textarea-sm w-full", rows=2) }}
+        {{ edit_form.description.label(class="label text-sm") }} {{ edit_form.description(class="textarea textarea-sm w-full", rows=2) }}
       </div>
       <div>
         {{ edit_form.group_name.label(class="label text-sm") }}
-        {{ edit_form.group_name(class="input input-bordered input-sm w-full", list="workflow-group-names", autocomplete="off", placeholder="e.g. Checkout") }}
+        {{ edit_form.group_name(class="input input-sm w-full", list="workflow-group-names", autocomplete="off", placeholder="e.g. Checkout") }}
         {% for error in edit_form.group_name.errors %}
         <p class="mt-1 text-xs text-error">{{ error }}</p>
         {% endfor %}
@@ -176,11 +175,11 @@ workflow.name }} - Workflows - MASIMPLE CICD{% endblock %} {% block content %}
       </div>
       <label class="label cursor-pointer justify-start gap-2">
         {{ edit_form.is_active(class="checkbox checkbox-sm") }}
-        <span class="label-text">{{ edit_form.is_active.label.text }}</span>
+        <span class="text-sm">{{ edit_form.is_active.label.text }}</span>
       </label>
       <div>
         <span class="label text-sm">{{ edit_form.allowed_role_ids.label.text }}</span>
-        <div class="max-h-32 overflow-y-auto rounded border border-base-300 p-2">
+        <div class="max-h-32 overflow-y-auto rounded-sm border border-base-300 p-2">
           {% for subfield in edit_form.allowed_role_ids %}
           <label class="flex items-center gap-2 py-0.5 text-sm">
             {{ subfield(class="checkbox checkbox-sm") }} {{ subfield.label.text }}
@@ -247,7 +246,7 @@ workflow.name }} - Workflows - MASIMPLE CICD{% endblock %} {% block content %}
       <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
         <div>
           <span class="label text-sm">{{ build_form.group_names.label.text }}</span>
-          <div id="build-step-group-names" class="max-h-40 overflow-y-auto rounded border border-base-300 p-2">
+          <div id="build-step-group-names" class="max-h-40 overflow-y-auto rounded-sm border border-base-300 p-2">
             {% for subfield in build_form.group_names %}
             <label class="flex items-center gap-2 py-0.5 text-sm">
               {{ subfield(class="checkbox checkbox-sm") }} {{ subfield.label.text }}
@@ -259,7 +258,7 @@ workflow.name }} - Workflows - MASIMPLE CICD{% endblock %} {% block content %}
         </div>
         <div>
           <span class="label text-sm">{{ build_form.builder_ids.label.text }}</span>
-          <div id="build-step-builder-ids" class="max-h-40 overflow-y-auto rounded border border-base-300 p-2">
+          <div id="build-step-builder-ids" class="max-h-40 overflow-y-auto rounded-sm border border-base-300 p-2">
             {% for subfield in build_form.builder_ids %}
             <label class="flex items-center gap-2 py-0.5 text-sm">
               {{ subfield(class="checkbox checkbox-sm") }} {{ subfield.label.text }}
@@ -288,28 +287,26 @@ workflow.name }} - Workflows - MASIMPLE CICD{% endblock %} {% block content %}
         <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
           <div>
             {{ build_form.bump_type.label(class="label text-sm") }} {{ build_form.bump_type(id="build-step-bump-type",
-            class="select select-bordered select-sm w-full") }}
+            class="select select-sm w-full") }}
           </div>
           <div>
             {{ build_form.change_type_id.label(class="label text-sm") }} {{
-            build_form.change_type_id(id="build-step-change-type", class="select select-bordered select-sm w-full") }}
+            build_form.change_type_id(id="build-step-change-type", class="select select-sm w-full") }}
           </div>
         </div>
         <div>
           {{ build_form.object.label(class="label text-sm") }} {{ build_form.object(id="build-step-object",
-          class="input input-bordered input-sm w-full") }} {% for error in build_form.object.errors %}
+          class="input input-sm w-full") }} {% for error in build_form.object.errors %}
           <p class="mt-1 text-xs text-error">{{ error }}</p>
           {% endfor %}
         </div>
         <div>
           {{ build_form.additional_description.label(class="label text-sm") }} {{
-          build_form.additional_description(id="build-step-additional-description", class="textarea
-          textarea-bordered textarea-sm w-full", rows=2) }}
+          build_form.additional_description(id="build-step-additional-description", class="textarea textarea-sm w-full", rows=2) }}
         </div>
       </div>
       <div>
-        {{ build_form.on_failure.label(class="label text-sm") }} {{ build_form.on_failure(class="select
-        select-bordered select-sm w-full") }}
+        {{ build_form.on_failure.label(class="label text-sm") }} {{ build_form.on_failure(class="select select-sm w-full") }}
       </div>
 
       <div class="modal-action">
@@ -336,7 +333,7 @@ workflow.name }} - Workflows - MASIMPLE CICD{% endblock %} {% block content %}
       <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
         <div>
           <span class="label text-sm">{{ form.group_names.label.text }}</span>
-          <div class="max-h-40 overflow-y-auto rounded border border-base-300 p-2">
+          <div class="max-h-40 overflow-y-auto rounded-sm border border-base-300 p-2">
             {% for subfield in form.group_names %}
             <label class="flex items-center gap-2 py-0.5 text-sm">
               {{ subfield(class="checkbox checkbox-sm") }} {{ subfield.label.text }}
@@ -348,7 +345,7 @@ workflow.name }} - Workflows - MASIMPLE CICD{% endblock %} {% block content %}
         </div>
         <div>
           <span class="label text-sm">{{ form.manifest_ids.label.text }}</span>
-          <div class="max-h-40 overflow-y-auto rounded border border-base-300 p-2">
+          <div class="max-h-40 overflow-y-auto rounded-sm border border-base-300 p-2">
             {% for subfield in form.manifest_ids %}
             <label class="flex items-center gap-2 py-0.5 text-sm">
               {{ subfield(class="checkbox checkbox-sm") }} {{ subfield.label.text }}
@@ -361,11 +358,11 @@ workflow.name }} - Workflows - MASIMPLE CICD{% endblock %} {% block content %}
       </div>
       {% if form.wait_seconds %}
       <div>
-        {{ form.wait_seconds.label(class="label text-sm") }} {{ form.wait_seconds(class="select select-bordered select-sm w-full") }}
+        {{ form.wait_seconds.label(class="label text-sm") }} {{ form.wait_seconds(class="select select-sm w-full") }}
       </div>
       {% endif %}
       <div>
-        {{ form.on_failure.label(class="label text-sm") }} {{ form.on_failure(class="select select-bordered select-sm w-full") }}
+        {{ form.on_failure.label(class="label text-sm") }} {{ form.on_failure(class="select select-sm w-full") }}
       </div>
 
       <div class="modal-action">

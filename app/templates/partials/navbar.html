@@ -2,18 +2,17 @@
   class="navbar sticky top-0 z-20 bg-base-100 border-b border-base-200 min-h-12 py-1"
 >
   <div class="flex-none">
+    {# daisyUI's drawer button and icon; a <button>, not daisyUI's <label>, so
+       it can be reached with Tab. sidebar.js toggles the drawer checkbox. #}
     <button
       type="button"
       id="sidebar-toggle"
-      aria-label="Toggle sidebar"
+      aria-label="Show icons only"
       aria-expanded="true"
-      class="btn btn-square btn-ghost btn-sm"
+      aria-controls="app-sidebar"
+      class="btn btn-square btn-ghost drawer-button"
     >
-      <span class="hamburger-box">
-        <span class="hamburger-bar"></span>
-        <span class="hamburger-bar"></span>
-        <span class="hamburger-bar"></span>
-      </span>
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" stroke-linejoin="round" stroke-linecap="round" stroke-width="2" fill="none" stroke="currentColor" class="my-1.5 inline-block size-4" aria-hidden="true"><path d="M4 4m0 2a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z"></path><path d="M9 4v16"></path><path d="M14 10l2 2l-2 2"></path></svg>
     </button>
   </div>
 
@@ -77,7 +76,7 @@
       </div>
       <ul
         tabindex="0"
-        class="menu menu-sm dropdown-content z-1 mt-3 w-40 rounded-box bg-base-100 p-2 shadow"
+        class="menu menu-sm dropdown-content z-1 mt-3 w-40 rounded-box bg-base-100 p-2 shadow-sm"
       >
         <li><a href="{{ url_for('account.index') }}">My Account</a></li>
         <li><a href="{{ url_for('auth.logout') }}" hx-boost="false">Logout</a></li>

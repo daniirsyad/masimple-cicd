@@ -19,7 +19,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
   Builder's create/edit form.
 </p>
 
-<div class="card mt-4 bg-base-100 shadow-sm">
+<div class="card mt-4 bg-base-100 shadow-xs">
   <div class="card-body p-4">
     <div class="mt-2">
       <table class="table entry-table">
@@ -75,7 +75,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
 
       <div>
         {{ create_form.name.label(class="label text-sm") }} {{
-        create_form.name(class="input input-bordered input-sm w-full") }} {%
+        create_form.name(class="input input-sm w-full") }} {%
         for error in create_form.name.errors %}
         <p class="text-error text-sm">{{ error }}</p>
         {% endfor %}
@@ -83,7 +83,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
 
       <div>
         {{ create_form.content.label(class="label text-sm") }} {{
-        create_form.content(class="textarea textarea-bordered font-mono text-xs w-full", rows=20,
+        create_form.content(class="textarea font-mono text-xs w-full", rows=20,
         spellcheck="false") }} {% for error in create_form.content.errors %}
         <p class="text-error text-sm">{{ error }}</p>
         {% endfor %}
@@ -118,7 +118,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
 
       <div>
         {{ form.name.label(class="label text-sm") }} {{
-        form.name(class="input input-bordered input-sm w-full") }} {% for
+        form.name(class="input input-sm w-full") }} {% for
         error in form.name.errors %}
         <p class="text-error text-sm">{{ error }}</p>
         {% endfor %}
@@ -126,7 +126,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
 
       <div>
         {{ form.content.label(class="label text-sm") }} {{
-        form.content(class="textarea textarea-bordered font-mono text-xs w-full", rows=20,
+        form.content(class="textarea font-mono text-xs w-full", rows=20,
         spellcheck="false") }} {% for error in form.content.errors %}
         <p class="text-error text-sm">{{ error }}</p>
         {% endfor %}

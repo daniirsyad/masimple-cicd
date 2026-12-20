@@ -6,7 +6,6 @@ WORKDIR /build
 COPY package.json package-lock.json* ./
 RUN npm install
 
-COPY tailwind.config.js ./
 COPY app/templates ./app/templates
 COPY app/static/src ./app/static/src
 COPY app/static/js ./app/static/js
