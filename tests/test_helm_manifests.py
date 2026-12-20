@@ -124,16 +124,24 @@ class TestHelmForm:
             manifest = DeploymentManifest.query.get(manifest_id)
             assert manifest.source_type == "yaml" and manifest.helm_chart_repo is None
 
-    def test_release_name_cannot_change_while_deployed(self, perm_client, app, servers, monkeypatch):
+    @pytest.mark.parametrize("changes, field, message", [
+        ({"helm_release_name": "web-2"}, "helm_release_name", "Stop this manifest before changing its release name."),
+        ({"helm_namespace": "other"}, "helm_namespace", "Stop this manifest before changing its namespace."),
+        ({"source_type": "yaml", "yaml_content": "kind: ConfigMap"}, "source_type", "Stop this manifest before changing its type."),
+    ])
+    def test_deployed_manifest_keeps_its_release(self, perm_client, app, servers, monkeypatch, changes, field, message):
         manifest_id = _helm_manifest(app, servers["kube"])
         monkeypatch.setattr(manifest_routes, "is_currently_deployed", lambda manifest_id, server_id: True)
-        response = perm_client(*MANAGE).post(
-            f"/deployment-manifests/{manifest_id}/edit",
-            data=_form(f"manifest-{manifest_id}-", servers["kube"], helm_release_name="web-2"),
-        )
-        assert "Stop this manifest before changing its type, release name or namespace." in response.get_data(as_text=True)
+        prefix = f"manifest-{manifest_id}-"
+        html = perm_client(*MANAGE).post(
+            f"/deployment-manifests/{manifest_id}/edit", data=_form(prefix, servers["kube"], **changes),
+        ).get_data(as_text=True)
+        # The message sits under the field that changed, not under Type.
+        assert html.count(message) == 1
+        assert html.index(f'name="{prefix}{field}"') < html.index(message)
         with app.app_context():
-            assert DeploymentManifest.query.get(manifest_id).helm_release_name == "web"
+            manifest = DeploymentManifest.query.get(manifest_id)
+            assert (manifest.source_type, manifest.helm_release_name, manifest.helm_namespace) == ("helm", "web", "apps")
 
     def test_index_shows_the_chart_and_release(self, perm_client, app, servers):
         _helm_manifest(app, servers["kube"])
@@ -215,6 +223,26 @@ class TestHelmWorker:
             monkeypatch.setattr(KubernetesProvider, name, _record(name))
         monkeypatch.setattr(KubernetesProvider, "apply", lambda *a, **k: pytest.fail("kubectl apply used for a Helm manifest"))
         return calls
+
+    def test_edit_form_locks_release_while_deployed(self, perm_client, app, servers, helm_calls):
+        manifest_id = _helm_manifest(app, servers["kube"])
+        prefix = f"manifest-{manifest_id}-"
+        client = perm_client(*MANAGE)
+
+        def edit_modal():
+            html = client.get("/deployment-manifests/").get_data(as_text=True)
+            return html[html.index(f'id="edit-manifest-modal-{manifest_id}"'):]
+
+        def tag(html, name, value=None):
+            start = html.index(f'name="{prefix}{name}"' + (f' type="radio" value="{value}"' if value else ""))
+            return html[html.rindex("<", 0, start):html.index(">", start)]
+
+        assert "readonly" not in tag(edit_modal(), "helm_namespace")
+        _run(app, manifest_id)
+        modal = edit_modal()
+        assert "readonly" in tag(modal, "helm_namespace") and "readonly" in tag(modal, "helm_release_name")
+        # The chosen type still posts; only the other one is disabled.
+        assert "disabled" in tag(modal, "source_type", "yaml") and "disabled" not in tag(modal, "source_type", "helm")
 
     def test_deploy_upgrades_the_release_and_records_it(self, app, servers, helm_calls):
         manifest_id = _helm_manifest(app, servers["kube"])

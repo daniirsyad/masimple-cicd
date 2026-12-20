@@ -285,18 +285,22 @@ def _helm_form_errors(form, manifest=None):
     if manifest is not None and any(is_currently_deployed(manifest.id, server.id) for server in manifest.target_servers):
         # Changing these would install a second release (or switch to
         # kubectl) and orphan the one that's running.
-        changed = form.source_type.data != manifest.source_type or (
-            manifest.is_helm
-            and (
-                (form.helm_release_name.data or "").strip() != manifest.helm_release_name
-                or (form.helm_namespace.data or "").strip() != manifest.helm_namespace
-            )
-        )
-        if changed:
-            form.source_type.errors = [
-                *form.source_type.errors,
-                "Stop this manifest before changing its type, release name or namespace.",
+        # The error goes on the field that changed, so its step/tab is marked.
+        if form.source_type.data != manifest.source_type:
+            changed = [(form.source_type, "type")]
+        elif manifest.is_helm:
+            changed = [
+                (field, label)
+                for field, label, current in (
+                    (form.helm_release_name, "release name", manifest.helm_release_name),
+                    (form.helm_namespace, "namespace", manifest.helm_namespace),
+                )
+                if (field.data or "").strip() != current
             ]
+        else:
+            changed = []
+        for field, label in changed:
+            field.errors = [*field.errors, f"Stop this manifest before changing its {label}."]
             has_errors = True
     return has_errors
 

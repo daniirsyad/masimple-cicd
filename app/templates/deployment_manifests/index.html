@@ -307,7 +307,10 @@ MASIMPLE CICD{% endblock %}
 </div>
 {% endif %}
 
-{% macro manifest_form_fields(form, manifest_id=none) %}
+{% macro manifest_form_fields(form, manifest_id=none, locked=false) %}
+{# locked: deployed somewhere, so type/release/namespace can't change
+   (the edit route refuses it too). Text fields are readonly, not disabled,
+   and only the unchosen type is disabled, so the current values still post. #}
 {% set is_helm = form.source_type.data == 'helm' %}
 {# Steps: a new manifest walks through them with Next, an existing one shows
    them as tabs (deployment_manifests.js builds both from each .wizard-step's
@@ -333,7 +336,7 @@ MASIMPLE CICD{% endblock %}
   <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
     {% for option in form.source_type %}
     <label class="flex cursor-pointer gap-3 rounded-lg border border-base-300 p-3 hover:border-base-content/30 has-[:checked]:border-primary has-[:checked]:bg-primary/5">
-      {{ option(class="manifest-type-input radio radio-sm radio-primary mt-0.5") }}
+      {{ option(class="manifest-type-input radio radio-sm radio-primary mt-0.5", disabled=locked and not option.checked) }}
       <span>
         <span class="block text-sm font-semibold">{{ option.label.text }}</span>
         <span class="block text-xs text-base-content/60">{{ type_hints[option.data] }}</span>
@@ -344,6 +347,7 @@ MASIMPLE CICD{% endblock %}
   {% for error in form.source_type.errors %}
   <p class="text-error text-sm">{{ error }}</p>
   {% endfor %}
+  {% if locked %}<p class="mt-1 text-xs text-base-content/60">Stop this manifest to change its type.</p>{% endif %}
 </fieldset>
 
 <div class="relative">
@@ -359,10 +363,10 @@ MASIMPLE CICD{% endblock %}
 
 <div class="wizard-step helm-only {{ '' if is_helm else 'hidden' }}" data-step-title="Chart">
 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-  {% macro helm_field(field, hint=none, extra_class="", placeholder="") %}
+  {% macro helm_field(field, hint=none, extra_class="", placeholder="", readonly=false) %}
   <div class="{{ extra_class }}">
     {{ field.label(class="label text-sm") }}
-    {{ field(class="input input-bordered input-sm w-full", placeholder=placeholder, autocomplete="off") }}
+    {{ field(class="input input-bordered input-sm w-full", placeholder=placeholder, autocomplete="off", readonly=readonly) }}
     {% for error in field.errors %}
     <p class="text-error text-sm">{{ error }}</p>
     {% endfor %}
@@ -423,8 +427,8 @@ MASIMPLE CICD{% endblock %}
     </div>
   </details>
 
-  {{ helm_field(form.helm_release_name, "Lowercase letters, numbers and dashes. Can't be changed while deployed.", placeholder="checkout-api") }}
-  {{ helm_field(form.helm_namespace, "Created if it doesn't exist. Can't be changed while deployed.", placeholder="apps") }}
+  {{ helm_field(form.helm_release_name, "Stop this manifest to change it." if locked else "Lowercase letters, numbers and dashes. Can't be changed while deployed.", placeholder="checkout-api", readonly=locked) }}
+  {{ helm_field(form.helm_namespace, "Stop this manifest to change it." if locked else "Created if it doesn't exist. Can't be changed while deployed.", placeholder="apps", readonly=locked) }}
 </div>
 </div>
 
@@ -594,7 +598,7 @@ MASIMPLE CICD{% endblock %}
       <div class="wizard-nav"></div>
       {# disabled fieldset = read-only view; deployment_manifests.js makes the YAML editor read-only too #}
       <fieldset class="flex min-w-0 flex-col gap-3" {{ '' if can_manage else 'disabled' }}>
-        {{ manifest_form_fields(form, manifest_id=manifest.id) }}
+        {{ manifest_form_fields(form, manifest_id=manifest.id, locked=current_deployments.get(manifest.id|string)|length > 0) }}
       </fieldset>
       <div class="modal-action">
         <button type="button" class="btn btn-sm" onclick="this.closest('dialog').close()">{{ 'Cancel' if can_manage else 'Close' }}</button>

@@ -28,7 +28,25 @@ Then ask me what to work on next rather than assuming.
 ## Current state
 
 - **1324 tests passing** (as of the last full run).
-- **This session's work, part 34**: Helm charts from a Git repository and a
+- **This session's work, part 35**: the "stop it first" error on a
+  deployed manifest now sits on the field that changed (asked: "put the
+  error on the field that changed"):
+  1. `_helm_form_errors()` in deployment_manifests/routes.py puts "Stop
+     this manifest before changing its type / release name / namespace." on
+     `source_type`, `helm_release_name` or `helm_namespace`, so the Chart
+     tab gets the red dot when only the namespace changed (was always under
+     Type on the first tab).
+  2. `test_deployed_manifest_keeps_its_release` in test_helm_manifests.py
+     covers all three fields.
+  3. Those fields are locked in the edit form while the manifest is
+     deployed anywhere (asked: "make it disabled to edit the input when the
+     manifest is still running"): `manifest_form_fields(..., locked=...)`
+     from `current_deployments`. Release name/namespace are `readonly` (not
+     `disabled`, which wouldn't post them and would trip the check above);
+     only the unchosen type radio is disabled. `.input[readonly]` looks
+     muted (input.css). The server check stays as the backstop.
+     Test: `test_edit_form_locks_release_while_deployed`.
+- **Prior session's work, part 34**: Helm charts from a Git repository and a
   step-by-step manifest form (asked: "Is the helm chart possible using
   github repo?", then "make the manifest type and chart source ... like
   setup (use next button)" and "make it one page with helm chart"):
@@ -64,7 +82,7 @@ Then ask me what to work on next rather than assuming.
      used by Detect): no false "Update available".
   6. `tests/test_helm_git_chart.py` (real bare repo + clone); upload and
      Helm form tests post `chart` now.
-- **Prior session's work, part 33**: deploys no longer wait for pods
+- **Earlier session's work, part 33**: deploys no longer wait for pods
   (asked: "I want to make this feature is on the check step only"):
   1. Deploy/Update/Restart only apply: removed `wait_timeout_seconds` from
      `apply`/`restart`/`helm_upgrade`/`helm_restart`, deleted
