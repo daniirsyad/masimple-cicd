@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{% block title %}{% endblock %} - MASIMPLE CICD</title>
+    {% include "partials/_icons.html" %}
     <script>
       // Same pre-paint theme detection as base.html — the signed-out pages
       // (login, forgot/reset password) have no app chrome, so they
@@ -20,11 +21,10 @@
     />
   </head>
   <body class="bg-base-100">
-    {% from "partials/_layers.html" import layer %}
-    <main class="grid min-h-screen grid-rows-[auto_minmax(150px,1fr)] md:grid-cols-[5fr_6fr] md:grid-rows-1">
+    <main class="grid min-h-screen grid-rows-[auto_minmax(300px,1fr)] md:grid-cols-[5fr_6fr] md:grid-rows-1">
       <div class="flex flex-col px-6 py-5 md:px-10 md:py-8 lg:px-16">
         <div class="flex items-center gap-2.5 font-display text-xl font-bold">
-          <svg class="h-7 w-7 shrink-0 text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 7l10 5 10-5-10-5z"></path><path d="m2 17 10 5 10-5"></path><path d="m2 12 10 5 10-5"></path></svg>
+          <span class="h-7 w-7 shrink-0 text-primary">{% include "partials/_logo.html" %}</span>
           MASIMPLE CICD
         </div>
 
@@ -42,12 +42,16 @@
         </div>
       </div>
 
-      <div class="relative overflow-hidden bg-[color-mix(in_oklab,var(--color-primary)_12%,var(--color-base-100))]">
-        <svg viewBox="0 0 700 800" aria-hidden="true" class="login-art absolute left-1/2 top-7 h-auto w-[118%] max-w-none -translate-x-1/2 md:left-[14%] md:top-1/2 md:h-[104%] md:w-auto md:-translate-y-1/2 md:translate-x-0">
-          <g class="stack-bottom">{{ layer(350, 560, 310, 155, 62, "base", 28) }}</g>
-          <g class="stack-middle">{{ layer(350, 385, 310, 155, 62, "middle", 28) }}</g>
-          <g class="stack-top">{{ layer(350, 210, 310, 155, 62, "yellow", 28) }}</g>
+      <div class="flex flex-col items-center justify-center overflow-hidden py-6 bg-[color-mix(in_oklab,var(--color-primary)_12%,var(--color-base-100))]">
+        {# One line runs in from the form and draws the logo, then the quote types itself (input.css). #}
+        <svg viewBox="0 150 700 595" aria-hidden="true" class="login-line max-h-44 w-full overflow-visible md:max-h-[56vh]">
+          <path pathLength="1000" d="M-1100 715 L625 715 Q655 715 655 685 L655 525 Q655 495 627.5 495 L627.5 495 Q600 495 573.2 508.4 L376.8 606.6 Q350 620 323.2 606.6 L156.8 523.4 Q130 510 130 480 L130 430 Q130 400 156.8 413.4 L323.2 496.6 Q350 510 376.8 496.6 L543.2 413.4 Q570 400 570 370 L570 320 Q570 290 543.2 276.6 L376.8 193.4 Q350 180 323.2 193.4 L156.8 276.6 Q130 290 156.8 303.4 L323.2 386.6 Q350 400 376.8 386.6 L560 295"></path>
         </svg>
+        {% set quote = "Every release starts with a single line." %}
+        <p class="login-quote px-6 text-center font-display text-xl font-bold text-balance md:text-2xl lg:text-3xl">
+          <span class="sr-only">{{ quote }}</span>
+          <span aria-hidden="true">{% for char in quote %}<span style="--i: {{ loop.index0 }}">{{ char }}</span>{% endfor %}</span>
+        </p>
       </div>
     </main>
     <script>

@@ -302,3 +302,13 @@ class TestResetPassword:
             from werkzeug.security import check_password_hash
 
             assert check_password_hash(User.query.get(admin_user).password_hash, ADMIN_PASSWORD)
+
+
+def test_signed_out_pages_draw_the_logo_line_and_link_the_icons(client):
+    for path in ("/login", "/forgot-password"):
+        html = client.get(path).get_data(as_text=True)
+        assert 'class="login-line' in html
+        assert '<span class="sr-only">Every release starts with a single line.</span>' in html
+        for icon in ("favicon.svg", "favicon.ico", "apple-touch-icon.png"):
+            assert f"img/{icon}" in html
+    assert client.get("/static/img/apple-touch-icon.png").status_code == 200
