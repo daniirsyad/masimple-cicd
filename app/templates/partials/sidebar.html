@@ -48,8 +48,9 @@
           <li>
             {# Icon-only: clicking the group expands the sidebar with it open
                (sidebar.js); the group holding the current page gets the
-               current-page look. #}
-            <details name="sidebar-accordion" {{ 'open data-sidebar-current' if item.has_active_child else '' }}>
+               current-page look. daisyUI clips a menu's <details>, which would
+               cut off its tooltip, so not when icon-only. #}
+            <details name="sidebar-accordion" class="lg:is-drawer-close:overflow-visible" {{ 'open data-sidebar-current' if item.has_active_child else '' }}>
               <summary
                 data-tip="{{ item.label }}"
                 class="flex items-center gap-2 lg:is-drawer-close:tooltip lg:is-drawer-close:tooltip-right lg:is-drawer-close:after:hidden {{ 'font-semibold text-primary lg:is-drawer-close:bg-neutral lg:is-drawer-close:text-neutral-content' if item.has_active_child else '' }}"

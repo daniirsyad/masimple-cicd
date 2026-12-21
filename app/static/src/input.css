@@ -66,6 +66,14 @@
   src: url("../vendor/gabarito/gabarito-latin.woff2") format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
+/* Lemonade's green is too light for small text on cream (3.7:1): green text
+   and links get a darker shade of it. Buttons keep the real one. Not a plain
+   [data-theme] rule: that would beat variants too (the icon-only sidebar's
+   light text on the active group). */
+:root { --primary-text: oklch(46% 0.15 134.6); }
+[data-theme="dark"] { --primary-text: var(--color-primary); }
+@theme inline { --text-color-primary: var(--primary-text); } /* text-primary */
+@utility link-primary { color: var(--primary-text); }
 @theme {
   --font-display: "Gabarito", ui-sans-serif, system-ui, sans-serif;
 }
@@ -114,12 +122,6 @@
      one in a narrow dialog must wrap instead of running out of its box. */
   :where(.label) {
     white-space: normal;
-  }
-
-  /* Lemonade's green is too light for small text on cream (3.7:1): green
-     text and links get a darker shade of it. Buttons keep the real one. */
-  [data-theme="light"] :is(.text-primary, .link-primary) {
-    color: oklch(46% 0.15 134.6);
   }
 
   /* A readonly field (e.g. a deployed manifest's namespace) looks locked. */
@@ -509,10 +511,15 @@ html.page-loading::after {
   color: var(--color-primary-content);
 }
 
-/* No sidebar animation while htmx swaps in a page (sidebar.js): neither its
-   width nor the open group's daisyUI 5 open animation (::details-content).
-   Outside any layer, so it beats the utility and daisyUI's rule. */
+/* No sidebar animation while htmx swaps in a page (sidebar.js): not its
+   width, not the open group's daisyUI 5 open animation (::details-content),
+   and not the menu items' colours: the new page starts icon-only, where the
+   active group has a dark background, which would fade out on every click.
+   Outside any layer, so it beats the utility and daisyUI's rules. */
 html.sidebar-no-anim #app-sidebar,
+html.sidebar-no-anim #app-sidebar *,
+html.sidebar-no-anim #app-sidebar *::before,
+html.sidebar-no-anim #app-sidebar *::after,
 html.sidebar-no-anim #app-sidebar details::details-content {
   transition: none;
 }
