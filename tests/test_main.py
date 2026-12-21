@@ -4,11 +4,13 @@ from werkzeug.security import generate_password_hash
 from app.extensions import db
 from app.models import (
     BuildBatch,
+    DeploymentExecution,
     DeploymentManifest,
     DeploymentRun,
     DeploymentServer,
+    ErrorLog,
+    ImageBuild,
     Permission,
-    RegistryTarget,
     Role,
     User,
     Version,
@@ -25,7 +27,7 @@ DASHBOARD_PASSWORD = "DashboardPass123!"
 @pytest.fixture
 def dashboard_user(app):
     """A role with every Image Builder + Deployment module view permission,
-    so all of the dashboard's conditional stat cards/widgets render at once."""
+    so all of the home page's conditional sections render at once."""
     with app.app_context():
         codes = [
             "builder.view",
@@ -89,118 +91,88 @@ def workflow_review_client(client, app):
     return client
 
 
-@pytest.fixture
-def base_deployment_entities(app):
-    with app.app_context():
-        server = DeploymentServer(name="srv1", connection_type="kube")
-        db.session.add(server)
-        db.session.flush()
-        manifest = DeploymentManifest(name="m1", yaml_content="image: nginx")
-        manifest.target_servers = [server]
-        db.session.add(manifest)
-        db.session.flush()
-        db.session.add(DeploymentRun(status="success"))
-        db.session.commit()
+def _batch(status="success"):
+    version_type = VersionType(name="DEV")
+    db.session.add(version_type)
+    db.session.flush()
+    version = Version(name="svc", version_type_id=version_type.id)
+    db.session.add(version)
+    db.session.flush()
+    batch = BuildBatch(
+        version_id=version.id, full_version_string="DEV.0.0.1.010101010101", bump_type="patch", status=status
+    )
+    db.session.add(batch)
+    db.session.flush()
+    return batch
 
 
-class TestDashboard:
-    def test_module_stats_are_hidden_without_the_matching_permission(self, noperm_client):
+class TestHome:
+    def test_sections_are_hidden_without_the_matching_permission(self, noperm_client):
         response = noperm_client.get("/")
         assert response.status_code == 200
         body = response.data.decode()
-        assert "Active Users" in body
-        assert "Roles" in body
-        for label in (
-            "Builders",
-            "Versions",
-            "Images Built",
-            "Documentation Pending",
-            "Deployment Servers",
-            "Deployment Manifests",
-            "Deployment Runs",
+        for text in (
+            "Latest builds", "Recent activity", "Nothing is building", "Nothing is deploying",
+            "Build an image", "Run a workflow", "All clear",
         ):
-            assert label not in body
-        assert "Recent Builds" not in body
-        assert "Deploy engine" not in body
+            assert text not in body
 
-    def test_module_stats_are_shown_with_the_matching_permissions(self, dashboard_client):
-        response = dashboard_client.get("/")
-        assert response.status_code == 200
-        body = response.data.decode()
-        for label in (
-            "Builders",
-            "Versions",
-            "Images Built",
-            "Documentation Pending",
-            "Deployment Servers",
-            "Deployment Manifests",
-            "Deployment Runs",
+    def test_sections_are_shown_with_the_matching_permissions(self, dashboard_client):
+        body = dashboard_client.get("/").data.decode()
+        for text in (
+            "Latest builds", "Recent activity", "Nothing is building", "Nothing is deploying", "All clear",
         ):
-            assert label in body
-        assert "Build engine" in body
-        assert "Deploy engine" in body
-        assert "days" in body
+            assert text in body
+        # View-only: no buttons for things this role can't do.
+        assert "Build an image" not in body
 
-    def test_deployment_stat_cards_count_and_link_correctly(self, dashboard_client, app, base_deployment_entities):
-        response = dashboard_client.get("/")
-        assert response.status_code == 200
-        body = response.data.decode()
-        assert '<div class="stat-title">Deployment Servers</div>' in body
-        assert '<div class="stat-title">Deployment Manifests</div>' in body
-        assert '<div class="stat-title">Deployment Runs</div>' in body
-        assert "/deployment-servers/" in body
-        assert "/deployment-manifests/" in body
-        assert "/deployment-runs/" in body
+    def test_action_buttons_need_the_action_permission(self, perm_client):
+        body = perm_client("builder.view", "builder.build", "workflow.view", "workflow.run").get("/").data.decode()
+        assert "Build an image" in body
+        assert "Run a workflow" in body
+        assert "/deployment-manifests" not in body
 
-    def test_recent_builds_table_lists_the_latest_batch(self, dashboard_client, app):
+    def test_latest_builds_lists_the_latest_batch(self, dashboard_client, app):
         with app.app_context():
-            registry_target = RegistryTarget(name="reg", provider_type="dockerhub")
-            db.session.add(registry_target)
-            version_type = VersionType(name="DEV")
-            db.session.add(version_type)
-            db.session.flush()
-            version = Version(name="svc", version_type_id=version_type.id)
-            db.session.add(version)
-            db.session.flush()
-            batch = BuildBatch(
-                version_id=version.id,
-                full_version_string="DEV.0.0.1.010101010101",
-                bump_type="patch",
-                status="success",
-            )
-            db.session.add(batch)
+            _batch()
             db.session.commit()
+        body = dashboard_client.get("/").data.decode()
+        assert "svc 0.0.1" in body
+        assert "DEV.0.0.1.010101010101" in body
 
-        response = dashboard_client.get("/")
-        assert b"DEV.0.0.1.010101010101" in response.data
-
-    def test_documentation_pending_count_only_counts_undocumented_successful_batches(
-        self, dashboard_client, app
-    ):
+    def test_errors_replace_the_all_clear_line(self, dashboard_client, app):
         with app.app_context():
-            from app.models import VersionDocumentation
-
-            registry_target = RegistryTarget(name="reg", provider_type="dockerhub")
-            db.session.add(registry_target)
-            version_type = VersionType(name="DEV")
-            db.session.add(version_type)
-            db.session.flush()
-            version = Version(name="svc", version_type_id=version_type.id)
-            db.session.add(version)
-            db.session.flush()
-            batch = BuildBatch(
-                version_id=version.id, full_version_string="DEV.0.0.1.x", bump_type="patch", status="success"
-            )
-            db.session.add(batch)
-            db.session.flush()
-            db.session.add(VersionDocumentation(batch_id=batch.id))
+            db.session.add(ErrorLog(source="test", message="boom"))
             db.session.commit()
+        body = dashboard_client.get("/").data.decode()
+        assert "1 error in the last 7 days" in body
+        assert "All clear" not in body
 
-        response = dashboard_client.get("/")
-        body = response.data.decode()
-        assert 'Documentation Pending' in body
-        # One undocumented successful batch staged above.
-        assert '<div class="stat-value">1</div>' in body
+    def test_running_and_queued_builds_show_in_the_build_lane(self, dashboard_client, app):
+        with app.app_context():
+            batch = _batch(status="running")
+            db.session.add_all(ImageBuild(batch_id=batch.id, branch_used="main", status=s) for s in ("running", "queued"))
+            db.session.commit()
+        body = dashboard_client.get("/").data.decode()
+        # Its Builder isn't one this user may see (here: deleted), so no name.
+        assert "Building an image" in body
+        assert "svc 0.0.1, 1 in the queue" in body
+
+    def test_running_deploy_names_only_what_the_user_may_see(self, dashboard_client, app):
+        with app.app_context():
+            manifest = DeploymentManifest(name="secret-app", yaml_content="image: nginx")
+            server = DeploymentServer(name="srv1", connection_type="kube")
+            run = DeploymentRun(status="running", action="restart")
+            db.session.add_all([manifest, server, run])
+            db.session.flush()
+            db.session.add(
+                DeploymentExecution(run_id=run.id, manifest_id=manifest.id, server_id=server.id, status="running")
+            )
+            db.session.commit()
+            hidden = not manifest.is_accessible_to(User.query.filter_by(username="dashboard_test").one())
+        body = dashboard_client.get("/").data.decode()
+        assert "Restarting " in body
+        assert ("secret-app" not in body) == hidden
 
 
 class TestAwaitingReviewNotification:
@@ -226,7 +198,7 @@ class TestAwaitingReviewNotification:
             db.session.commit()
 
         response = dashboard_client.get("/")
-        assert b"awaiting review" not in response.data
+        assert b"waiting for your review" not in response.data
 
     def test_shown_with_workflow_run_permission(self, workflow_review_client, app):
         with app.app_context():
@@ -251,9 +223,8 @@ class TestAwaitingReviewNotification:
 
         response = workflow_review_client.get("/")
         body = response.data.decode()
-        assert "awaiting review" in body
+        assert "1 build is waiting for your review" in body
         assert "Needs Review Workflow" in body
-        assert "Build Step 1" in body
 
     def test_not_shown_once_approved(self, workflow_review_client, app):
         with app.app_context():
@@ -273,7 +244,7 @@ class TestAwaitingReviewNotification:
             db.session.commit()
 
         response = workflow_review_client.get("/")
-        assert b"awaiting review" not in response.data
+        assert b"waiting for your review" not in response.data
 
 
 def test_every_page_loads_the_loading_feedback_script(noperm_client):

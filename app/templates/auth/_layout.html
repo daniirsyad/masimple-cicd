@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{% block title %}{% endblock %} - MASIMPLE CICD</title>
+    <script>
+      // Same pre-paint theme detection as base.html — the signed-out pages
+      // (login, forgot/reset password) have no app chrome, so they
+      // don't inherit base.html's <head> and need their own copy.
+      (function () {
+        var stored = localStorage.getItem("theme");
+        var theme = stored || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        document.documentElement.setAttribute("data-theme", theme);
+      })();
+    </script>
+    <link
+      rel="stylesheet"
+      href="{{ url_for('static', filename='dist/output.css') }}"
+    />
+  </head>
+  <body class="bg-base-100">
+    {% from "partials/_layers.html" import layer %}
+    <main class="grid min-h-screen grid-rows-[auto_minmax(150px,1fr)] md:grid-cols-[5fr_6fr] md:grid-rows-1">
+      <div class="flex flex-col px-6 py-5 md:px-10 md:py-8 lg:px-16">
+        <div class="flex items-center gap-2.5 font-display text-xl font-bold">
+          <svg class="h-7 w-7 shrink-0 text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 7l10 5 10-5-10-5z"></path><path d="m2 17 10 5 10-5"></path><path d="m2 12 10 5 10-5"></path></svg>
+          MASIMPLE CICD
+        </div>
+
+        <div class="my-auto w-full py-9 md:max-w-96">
+          <h1 class="font-display text-5xl font-bold tracking-tight text-balance">{% block heading %}{% endblock %}</h1>
+          <p class="mt-2 text-lg text-base-content/70">{% block intro %}{% endblock %}</p>
+
+          {% with messages = get_flashed_messages(with_categories=true) %}
+          {% for category, message in messages %}
+          <div role="alert" class="mt-4 rounded-lg px-4 py-3 {{ {'error': 'bg-error/20', 'success': 'bg-success/20'}.get(category, 'bg-info/20') }}">{{ message }}</div>
+          {% endfor %}
+          {% endwith %}
+
+          {% block form %}{% endblock %}
+        </div>
+      </div>
+
+      <div class="relative overflow-hidden bg-[color-mix(in_oklab,var(--color-primary)_12%,var(--color-base-100))]">
+        <svg viewBox="0 0 700 800" aria-hidden="true" class="login-art absolute left-1/2 top-7 h-auto w-[118%] max-w-none -translate-x-1/2 md:left-[14%] md:top-1/2 md:h-[104%] md:w-auto md:-translate-y-1/2 md:translate-x-0">
+          <g class="stack-bottom">{{ layer(350, 560, 310, 155, 62, "base", 28) }}</g>
+          <g class="stack-middle">{{ layer(350, 385, 310, 155, 62, "middle", 28) }}</g>
+          <g class="stack-top">{{ layer(350, 210, 310, 155, 62, "yellow", 28) }}</g>
+        </svg>
+      </div>
+    </main>
+    <script>
+      document.querySelectorAll("[data-show-password]").forEach((button) => {
+        button.addEventListener("click", () => {
+          const field = document.getElementById(button.dataset.showPassword);
+          const show = field.type === "password";
+          field.type = show ? "text" : "password";
+          button.textContent = show ? "Hide" : "Show";
+          button.setAttribute("aria-pressed", show);
+        });
+      });
+    </script>
+  </body>
+</html>

@@ -12,6 +12,64 @@
   themes: light --default, dark --prefersdark;
 }
 
+/* The light theme is daisyUI's "lemonade". It keeps the name "light", which
+   is what theme.js and people's saved choice use. Not lemonade's own: the
+   four status colours. Its are all the same pale tint, so error text and
+   status dots couldn't be read on the cream background; these reach 4.5:1. */
+@plugin "daisyui/theme" {
+  name: "light";
+  default: true;
+  color-scheme: light;
+  --color-base-100: oklch(98.71% 0.02 123.72);
+  --color-base-200: oklch(91.8% 0.018 123.72);
+  --color-base-300: oklch(84.89% 0.017 123.72);
+  --color-base-content: oklch(19.742% 0.004 123.72);
+  --color-primary: oklch(58.92% 0.199 134.6);
+  --color-primary-content: oklch(11.784% 0.039 134.6);
+  --color-secondary: oklch(77.75% 0.196 111.09);
+  --color-secondary-content: oklch(15.55% 0.039 111.09);
+  --color-accent: oklch(85.39% 0.201 100.73);
+  --color-accent-content: oklch(17.078% 0.04 100.73);
+  --color-neutral: oklch(30.98% 0.075 108.6);
+  --color-neutral-content: oklch(86.196% 0.015 108.6);
+  --color-info: oklch(50% 0.1 235);
+  --color-info-content: oklch(98.71% 0.02 123.72);
+  --color-success: oklch(50% 0.11 160);
+  --color-success-content: oklch(98.71% 0.02 123.72);
+  --color-warning: oklch(52% 0.115 70);
+  --color-warning-content: oklch(98.71% 0.02 123.72);
+  --color-error: oklch(50% 0.19 25.85);
+  --color-error-content: oklch(98.71% 0.02 123.72);
+  --radius-selector: 1rem;
+  --radius-field: 0.5rem;
+  --radius-box: 1rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+/* Headings on the login and home pages: `font-display`. Self-hosted, so the
+   app needs no outside font service. */
+@font-face {
+  font-family: "Gabarito";
+  font-weight: 500 700;
+  font-display: swap;
+  src: url("../vendor/gabarito/gabarito-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Gabarito";
+  font-weight: 500 700;
+  font-display: swap;
+  src: url("../vendor/gabarito/gabarito-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@theme {
+  --font-display: "Gabarito", ui-sans-serif, system-ui, sans-serif;
+}
+
 /* Tailwind 4 borders default to currentColor; keep v3's light grey, which
    every bare `border` in the templates was drawn with. */
 @layer base {
@@ -56,6 +114,12 @@
      one in a narrow dialog must wrap instead of running out of its box. */
   :where(.label) {
     white-space: normal;
+  }
+
+  /* Lemonade's green is too light for small text on cream (3.7:1): green
+     text and links get a darker shade of it. Buttons keep the real one. */
+  [data-theme="light"] :is(.text-primary, .link-primary) {
+    color: oklch(46% 0.15 134.6);
   }
 
   /* A readonly field (e.g. a deployed manifest's namespace) looks locked. */
@@ -451,4 +515,53 @@ html.page-loading::after {
 html.sidebar-no-anim #app-sidebar,
 html.sidebar-no-anim #app-sidebar details::details-content {
   transition: none;
+}
+
+/* Stacked layers (partials/_layers.html) on the login and home pages. */
+.layer-yellow { --top: #ffd02e; --left: #c99400; --right: #e6ae0a; }
+.layer-middle { --top: #bcd83c; --left: #7f9a12; --right: #9cb923; }
+.layer-base { --top: #4f9e1f; --left: #2a6408; --right: #37800f; }
+.layer-queued { --top: #76b04f; --left: #447a27; --right: #569238; }
+.now-panel { background: #2c5e12; color: #fff; }
+[data-theme="dark"] .layer-middle { --top: #1fdcc6; --left: #008f80; --right: #00b09d; }
+[data-theme="dark"] .layer-base { --top: #5a43e8; --left: #2f1ca3; --right: #3a24c0; }
+[data-theme="dark"] .layer-queued { --top: #7c6bef; --left: #5342d6; --right: #6250e2; }
+[data-theme="dark"] .now-panel { background: #422ad5; }
+.layer-top { fill: var(--top); stroke: var(--top); }
+.layer-left { fill: var(--left); stroke: var(--left); }
+.layer-right { fill: var(--right); stroke: var(--right); }
+
+/* Home: the running job's layer hovers over the queue. */
+.layer-running { animation: layer-hover 2.4s ease-in-out infinite; }
+@keyframes layer-hover { 50% { transform: translateY(-7px); } }
+
+/* Login: the layers drop in once, then close into one block, hop and open
+   again. Paused while a field is focused, so it doesn't distract. */
+.login-art .layer { animation: layer-drop 0.55s cubic-bezier(0.3, 1.25, 0.5, 1) backwards; }
+.login-art .layer-middle { animation-delay: 0.14s; }
+.login-art .layer-yellow { animation-delay: 0.28s; }
+.login-art > g { animation: 7s cubic-bezier(0.6, 0, 0.25, 1) 1.2s infinite; }
+.login-art > .stack-top { animation-name: stack-top; }
+.login-art > .stack-middle { animation-name: stack-middle; }
+.login-art > .stack-bottom { animation-name: stack-bottom; }
+@keyframes layer-drop { from { transform: translateY(-120px); opacity: 0; } }
+@keyframes stack-top {
+  0%, 12%, 88%, 100% { transform: translateY(0); }
+  42%, 58% { transform: translateY(104px); }
+  50% { transform: translateY(92px); }
+}
+@keyframes stack-middle {
+  0%, 42%, 58%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-12px); }
+}
+@keyframes stack-bottom {
+  0%, 12%, 88%, 100% { transform: translateY(0); }
+  42%, 58% { transform: translateY(-104px); }
+  50% { transform: translateY(-116px); }
+}
+main:has(input:focus) .login-art g { animation-play-state: paused; }
+
+@media (prefers-reduced-motion: reduce) {
+  .layer-running,
+  .login-art g { animation: none !important; }
 }

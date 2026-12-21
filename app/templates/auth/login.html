@@ -1,75 +1,15 @@
-<!doctype html>
-<html lang="en" data-theme="light">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Login - MASIMPLE CICD</title>
-    <script>
-      // Same pre-paint theme detection as base.html — the login page is a
-      // standalone template (no app chrome shown before authenticating), so
-      // it doesn't inherit base.html's <head> and needs its own copy.
-      (function () {
-        var stored = localStorage.getItem("theme");
-        var theme = stored || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-        document.documentElement.setAttribute("data-theme", theme);
-      })();
-    </script>
-    <link
-      rel="stylesheet"
-      href="{{ url_for('static', filename='dist/output.css') }}"
-    />
-  </head>
-  <body class="min-h-screen bg-base-200">
-    <div class="flex min-h-screen items-center justify-center p-4">
-      <div class="card w-full max-w-sm bg-base-100 shadow-xl">
-        <div class="card-body">
-          <h1 class="text-center text-2xl font-bold">MASIMPLE CICD</h1>
-          <p class="text-center text-sm text-base-content/60">
-            Sign in to continue
-          </p>
+{% extends "auth/_layout.html" %}
+{% from "auth/_fields.html" import password_field, username_field, submit_button %}
+{% block title %}Sign in{% endblock %}
+{% block heading %}Welcome back{% endblock %}
+{% block intro %}Sign in to build and deploy your apps.{% endblock %}
 
-          {% with messages = get_flashed_messages(with_categories=true) %} {% if
-          messages %}
-          <div class="mt-2 flex flex-col gap-2">
-            {% for category, message in messages %}
-            <div
-              class="alert alert-{{ 'error' if category == 'error' else category }} py-2 text-sm"
-            >
-              <span>{{ message }}</span>
-            </div>
-            {% endfor %}
-          </div>
-          {% endif %} {% endwith %}
-
-          <form method="post" novalidate class="mt-2 flex flex-col gap-3">
-            {{ form.hidden_tag() }}
-
-            <label class="flex flex-col">
-              {{ form.username.label(class="text-sm") }} {{
-              form.username(class="input input-sm w-full" + ("
-              input-error" if form.username.errors else "")) }} {% for error in
-              form.username.errors %}
-              <span class="mt-1 text-sm text-error">{{ error }}</span>
-              {% endfor %}
-            </label>
-
-            <label class="flex flex-col">
-              {{ form.password.label(class="text-sm") }} {{
-              form.password(class="input input-sm w-full" + ("
-              input-error" if form.password.errors else "")) }} {% for error in
-              form.password.errors %}
-              <span class="mt-1 text-sm text-error">{{ error }}</span>
-              {% endfor %}
-            </label>
-
-            {{ form.submit(class="btn btn-primary btn-sm mt-2 w-full") }}
-          </form>
-
-          <p class="mt-2 text-center text-sm">
-            <a href="{{ url_for('auth.forgot_password') }}" class="link link-hover">Forgot password?</a>
-          </p>
-        </div>
-      </div>
-    </div>
-  </body>
-</html>
+{% block form %}
+<form method="post" novalidate class="mt-6 flex flex-col gap-5">
+  {{ form.hidden_tag() }}
+  {{ username_field(form.username) }}
+  {{ password_field(form.password, "current-password") }}
+  {{ submit_button(form.submit) }}
+</form>
+<a href="{{ url_for('auth.forgot_password') }}" class="link mt-3 inline-block py-2">Forgot your password?</a>
+{% endblock %}

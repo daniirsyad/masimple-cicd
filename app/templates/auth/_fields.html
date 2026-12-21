@@ -1,0 +1,28 @@
+{# Form fields of the signed-out pages (login, forgot/reset password). #}
+{% macro errors(field) %}
+{% for error in field.errors %}
+<p class="mt-1 text-sm text-error">{{ error }}</p>
+{% endfor %}
+{% endmacro %}
+
+{% macro username_field(field) %}
+<div>
+  {{ field.label(class="mb-1.5 block font-semibold") }}
+  {{ field(class="input h-12 w-full rounded-lg text-base" + (" input-error" if field.errors else ""), autocomplete="username", autocapitalize="none") }}
+  {{ errors(field) }}
+</div>
+{% endmacro %}
+
+{# With a Show/Hide button (script in auth/_layout.html). #}
+{% macro password_field(field, autocomplete) %}
+<div>
+  {{ field.label(class="mb-1.5 block font-semibold") }}
+  <div class="relative">
+    {{ field(class="input h-12 w-full rounded-lg pr-20 text-base" + (" input-error" if field.errors else ""), autocomplete=autocomplete) }}
+    <button type="button" data-show-password="{{ field.id }}" aria-label="Show {{ field.label.text|lower }}" aria-pressed="false" class="btn btn-ghost absolute right-1 top-1 z-1 h-10">Show</button>
+  </div>
+  {{ errors(field) }}
+</div>
+{% endmacro %}
+
+{% macro submit_button(field) %}{{ field(class="btn btn-primary h-12 w-full rounded-lg text-base") }}{% endmacro %}

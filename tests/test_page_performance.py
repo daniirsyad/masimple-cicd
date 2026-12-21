@@ -79,6 +79,7 @@ def test_setup_check_fails_cleanly_without_alembic_table(app):
 # --- List pages: query count must not grow with the number of rows --------
 
 LIST_PAGES = [
+    "/",
     "/images/",
     "/builders/",
     "/deployment-manifests/",

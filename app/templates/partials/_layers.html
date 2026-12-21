@@ -1,0 +1,21 @@
+{# The stacked-layers drawing on the login and home pages (the app's logo,
+   blown up). `color` picks a .layer-* rule in input.css; `round` is the
+   stroke that rounds the corners. #}
+{% macro layer(cx, cy, w, h, depth, color, round) %}
+<g class="layer layer-{{ color }}" stroke-width="{{ round }}" stroke-linejoin="round">
+  <path class="layer-left" d="M{{ cx - w }} {{ cy }} L{{ cx }} {{ cy + h }} L{{ cx }} {{ cy + h + depth }} L{{ cx - w }} {{ cy + depth }} Z"></path>
+  <path class="layer-right" d="M{{ cx }} {{ cy + h }} L{{ cx + w }} {{ cy }} L{{ cx + w }} {{ cy + depth }} L{{ cx }} {{ cy + h + depth }} Z"></path>
+  <path class="layer-top" d="M{{ cx }} {{ cy - h }} L{{ cx + w }} {{ cy }} L{{ cx }} {{ cy + h }} L{{ cx - w }} {{ cy }} Z"></path>
+</g>
+{% endmacro %}
+
+{# Home's "right now" picture: a raised yellow layer is the running job, the
+   ones under it are the queue (3 drawn at most); an outline = nothing. #}
+{% macro queue_stack(running, queued) %}
+{% set shown = [queued, 3]|min %}
+<svg viewBox="0 0 130 118" class="h-auto w-24 shrink-0 sm:w-28" aria-hidden="true">
+  {% for n in range(shown) %}{{ layer(65, 82 - 17 * n, 48, 24, 8, "queued", 7) }}{% endfor %}
+  {% if running %}<g class="layer-running">{{ layer(65, (99 - 17 * shown if shown else 82) - 28, 48, 24, 8, "yellow", 7) }}</g>
+  {% elif not shown %}<path d="M65 35 L113 59 L65 83 L17 59 Z" fill="none" stroke="currentColor" stroke-opacity="0.6" stroke-width="3" stroke-dasharray="7 7" stroke-linejoin="round"></path>{% endif %}
+</svg>
+{% endmacro %}

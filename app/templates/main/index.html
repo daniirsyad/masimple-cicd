@@ -1,168 +1,130 @@
-{% extends "base.html" %} {% block title %}Dashboard - MASIMPLE CICD{% endblock %} {%
-block content %}
-<h1 class="text-2xl font-bold">
-  Welcome, {{ current_user.full_name or current_user.username }}
-</h1>
+{% extends "base.html" %}
+{% from "partials/_layers.html" import queue_stack %}
+{% block title %}Home - MASIMPLE CICD{% endblock %}
 
-{% if awaiting_review_step_runs %}
-<div class="mt-4 card border border-warning bg-warning/10 shadow-xs">
-  <div class="card-body p-4">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <h2 class="card-title text-base">
-        {{ awaiting_review_step_runs|length }} build{{ '' if awaiting_review_step_runs|length == 1 else 's' }}
-        awaiting review
-      </h2>
-      <a class="btn btn-warning btn-sm" href="{{ url_for('workflows.review_queue') }}">Review</a>
-    </div>
-    <ul class="mt-1 flex flex-col gap-1 text-sm">
-      {% for step_run in awaiting_review_step_runs %}
-      <li>
-        <a class="link link-primary" href="{{ url_for('workflows.view_run', run_id=step_run.workflow_run_id) }}"
-          >{{ step_run.run.workflow_label }} — Build Step {{ step_run.step_order + 1 }}</a
-        >
-        <span class="text-xs text-base-content/60">({{ step_run.created_at|localtime }})</span>
-      </li>
-      {% endfor %}
-    </ul>
-  </div>
-</div>
-{% endif %}
+{% macro lane(state, url, idle, last_word) %}
+<a href="{{ url }}" class="flex min-w-0 flex-1 basis-80 items-center gap-5 rounded-[1.25rem] px-5 py-5 transition-colors hover:bg-black/15 sm:px-7">
+  {{ queue_stack(state.running, state.queued) }}
+  <span class="min-w-0">
+    <span class="block break-words font-display text-xl font-semibold leading-tight sm:text-2xl">
+      {{- state.title or ("Starting soon" if state.queued else idle) -}}
+    </span>
+    <span class="mt-1 block text-white/85">
+      {%- if state.running or state.queued -%}
+      {{ [state.detail, state.queued ~ " in the queue" if state.queued else none]|select|join(", ") }}
+      {%- elif state.last_finished -%}
+      Last {{ last_word }} finished {{ state.last_finished|timeago }}
+      {%- else -%}
+      No {{ last_word }}s yet
+      {%- endif -%}
+    </span>
+  </span>
+</a>
+{% endmacro %}
 
-<div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-  <div class="stat rounded-box bg-base-100 shadow-sm">
-    <div class="stat-figure text-primary [&>svg]:h-8 [&>svg]:w-8">{{ active_users_icon | safe }}</div>
-    <div class="stat-title">Active Users</div>
-    <div class="stat-value">{{ active_users_count }}</div>
+{% block content %}
+{% set can_review = current_user.has_permission("workflow.run") %}
+{% set can_see_logs = current_user.has_permission("logs.view") %}
+<div class="mx-auto flex max-w-5xl flex-col gap-7 py-3 sm:py-6">
+  <div class="flex flex-wrap items-center justify-between gap-5">
+    <div class="min-w-0">
+      <h1 class="break-words font-display text-3xl font-bold tracking-tight sm:text-4xl">
+        {{ greeting }}, {{ current_user.full_name or current_user.username }}
+      </h1>
+      {% if (can_review or can_see_logs) and not awaiting_review_step_runs and not errors_count %}
+      <p class="mt-1 text-lg text-base-content/70">All clear. Nothing needs you right now.</p>
+      {% endif %}
+    </div>
+    <div class="flex w-full flex-wrap gap-2.5 sm:w-auto">
+      {% if current_user.has_permission("builder.view") and current_user.has_permission("builder.build") %}
+      <a class="btn btn-primary h-11 grow basis-full rounded-lg sm:basis-auto" href="{{ url_for('builders.index') }}">Build an image</a>
+      {% endif %}
+      {% if current_user.has_permission("deployment_manifest.view") and current_user.has_permission("deployment.deploy") %}
+      <a class="btn btn-outline h-11 grow rounded-lg" href="{{ url_for('deployment_manifests.index') }}">Deploy</a>
+      {% endif %}
+      {% if current_user.has_permission("workflow.view") and can_review %}
+      <a class="btn btn-outline h-11 grow rounded-lg" href="{{ url_for('workflows.index') }}">Run a workflow</a>
+      {% endif %}
+    </div>
   </div>
-  <div class="stat rounded-box bg-base-100 shadow-sm">
-    <div class="stat-figure text-primary [&>svg]:h-8 [&>svg]:w-8">{{ roles_icon | safe }}</div>
-    <div class="stat-title">Roles</div>
-    <div class="stat-value">{{ roles_count }}</div>
-  </div>
-  {% for stat in module_stats %}
-  <a href="{{ stat.url }}" class="stat rounded-box bg-base-100 shadow-sm transition hover:shadow-md">
-    <div class="stat-figure text-primary [&>svg]:h-8 [&>svg]:w-8">{{ stat.icon | safe }}</div>
-    <div class="stat-title">{{ stat.label }}</div>
-    <div class="stat-value">{{ stat.value }}</div>
-  </a>
-  {% endfor %}
-</div>
 
-{% if engine_status is not none or deployment_engine_status is not none or recent_errors_count is not none %}
-<div class="mt-4 flex flex-wrap gap-4">
-  {% if engine_status is not none %}
-  <a href="{{ url_for('builders.index') }}" class="card bg-base-100 shadow-xs transition hover:shadow-md">
-    <div class="card-body flex-row items-center gap-3 p-4">
-      <span
-        class="inline-block h-2.5 w-2.5 rounded-full {{ 'bg-warning animate-pulse' if engine_status.busy else 'bg-success' }}"
-      ></span>
-      <span class="text-sm">
-        Build engine:
-        <strong>
-          {{ 'Busy — 1 running, ' ~ engine_status.queued|length ~ ' queued' if engine_status.busy else 'Idle' }}
-        </strong>
-      </span>
+  {% if awaiting_review_step_runs or errors_count %}
+  <section aria-label="Needs your attention" class="flex flex-col gap-2.5">
+    {% if awaiting_review_step_runs %}
+    {% set count = awaiting_review_step_runs|length %}
+    <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-warning/20 py-3 pl-4 pr-3">
+      <div class="min-w-0">
+        <p class="font-semibold">{{ count }} build{{ ' is' if count == 1 else 's are' }} waiting for your review</p>
+        <p class="break-words">{{ awaiting_review_step_runs|map(attribute="run.workflow_label")|unique|join(", ") }}</p>
+      </div>
+      <a class="btn btn-outline h-11 rounded-lg" href="{{ url_for('workflows.review_queue') }}">Review builds</a>
     </div>
-  </a>
-  {% endif %} {% if deployment_engine_status is not none %}
-  <a href="{{ url_for('deployment_runs.index') }}" class="card bg-base-100 shadow-xs transition hover:shadow-md">
-    <div class="card-body flex-row items-center gap-3 p-4">
-      <span
-        class="inline-block h-2.5 w-2.5 rounded-full {{ 'bg-warning animate-pulse' if deployment_engine_status.busy else 'bg-success' }}"
-      ></span>
-      <span class="text-sm">
-        Deploy engine:
-        <strong>
-          {{ 'Busy — 1 running, ' ~ deployment_engine_status.queued|length ~ ' queued' if deployment_engine_status.busy else 'Idle' }}
-        </strong>
-      </span>
+    {% endif %}
+    {% if errors_count %}
+    <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-error/15 py-3 pl-4 pr-3">
+      <div class="min-w-0">
+        <p class="font-semibold">{{ errors_count }} error{{ '' if errors_count == 1 else 's' }} in the last {{ recent_errors_days }} days</p>
+        <p>Latest was {{ last_error_at|timeago }}</p>
+      </div>
+      <a class="btn btn-outline h-11 rounded-lg" href="{{ url_for('logs.view_error_logs') }}">See errors</a>
     </div>
-  </a>
-  {% endif %} {% if recent_errors_count is not none %}
-  <a href="{{ url_for('logs.view_error_logs') }}" class="card bg-base-100 shadow-xs transition hover:shadow-md">
-    <div class="card-body flex-row items-center gap-3 p-4">
-      <span
-        class="inline-block h-2.5 w-2.5 rounded-full {{ 'bg-error' if recent_errors_count > 0 else 'bg-success' }}"
-      ></span>
-      <span class="text-sm">
-        <strong>{{ recent_errors_count }}</strong> error{{ '' if recent_errors_count == 1 else 's' }} in the
-        last {{ recent_errors_days }} days
-      </span>
-    </div>
-  </a>
+    {% endif %}
+  </section>
   {% endif %}
-</div>
-{% endif %} {% if recent_batches %}
-<h2 class="mt-8 text-xl font-semibold">Recent Builds</h2>
-<div class="card mt-2 bg-base-100 shadow-xs">
-  <div class="card-body p-4">
-    <div class="overflow-x-auto">
-      <table class="table table-sm">
-        <thead>
-          <tr>
-            <th>Version</th>
-            <th>Status</th>
-            <th>Requested by</th>
-            <th>Date</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for batch in recent_batches %}
-          <tr>
-            <td><code class="text-xs">{{ batch.full_version_string or "pending" }}</code></td>
-            <td>
-              {% if batch.status == 'running' %}
-              <span class="loading loading-spinner loading-xs text-warning"></span>
-              {% endif %}
-              <span
-                class="badge badge-sm {{ 'badge-success' if batch.status == 'success' else 'badge-error' if batch.status in ('failed', 'partial_failure') else 'badge-warning' }}"
-              >
-                {{ batch.status|status_word }}
-              </span>
-            </td>
-            <td>{{ batch.requester.username if batch.requester else "—" }}</td>
-            <td class="text-xs text-base-content/60">{{ batch.created_at | localtime("%Y-%m-%d %H:%M") }}</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </div>
-</div>
-{% endif %}
 
-<h2 class="mt-8 text-xl font-semibold">Recent Activity</h2>
-<div class="card mt-2 bg-base-100 shadow-xs">
-  <div class="card-body p-4">
-    <div class="overflow-x-auto">
-      <table class="table table-sm">
-        <thead>
-          <tr>
-            <th>When</th>
-            <th>Action</th>
-            <th>Target</th>
-            <th>Description</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for log in recent_logs %}
-          <tr>
-            <td>{{ log.created_at | localtime }}</td>
-            <td><span class="badge badge-sm">{{ log.action }}</span></td>
-            <td>
-              {{ log.target_type }}{% if log.target_id %} #{{ log.target_id }}{%
-              endif %}
-            </td>
-            <td>{{ log.description }}</td>
-          </tr>
+  {% if build_lane or deploy_lane %}
+  <section aria-label="Right now" class="flex flex-wrap rounded-[1.25rem] now-panel">
+    {% if build_lane %}{{ lane(build_lane, url_for("builders.index"), "Nothing is building", "build") }}{% endif %}
+    {% if deploy_lane %}{{ lane(deploy_lane, url_for("deployment_runs.index"), "Nothing is deploying", "deploy") }}{% endif %}
+  </section>
+  {% endif %}
+
+  <div class="flex flex-wrap gap-x-12 gap-y-9">
+    {% if recent_batches is not none %}
+    <section class="min-w-0 grow-3 basis-80">
+      <div class="flex items-baseline justify-between gap-3">
+        <h2 class="font-display text-2xl font-semibold">Latest builds</h2>
+        <a class="link" href="{{ url_for('images.list_images') }}">All builds</a>
+      </div>
+      <ul class="mt-3 divide-y divide-base-content/10 border-t border-base-content/10">
+        {% for batch in recent_batches %}
+        <li class="flex items-center gap-3 py-3">
+          {% if batch.status == "running" %}
+          <span class="loading loading-spinner loading-xs shrink-0" aria-hidden="true"></span>
           {% else %}
-          <tr>
-            <td colspan="4">No activity yet.</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
+          <span class="mx-[3px] h-2.5 w-2.5 shrink-0 rounded-full {{ 'bg-success' if batch.status == 'success' else 'bg-error' if batch.status in ('failed', 'partial_failure') else 'bg-warning' }}" aria-hidden="true"></span>
+          {% endif %}
+          <div class="min-w-0 grow">
+            <p class="break-words font-semibold" title="{{ batch.full_version_string or '' }}">{{ batch.version_label }} {{ batch.short_version or "" }}</p>
+            <p class="text-sm text-base-content/70">{{ batch.status|status_word }}{% if batch.requester %}, by {{ batch.requester.username }}{% endif %}</p>
+          </div>
+          <span class="shrink-0 text-sm text-base-content/70" title="{{ batch.created_at|localtime }}">{{ batch.created_at|timeago }}</span>
+        </li>
+        {% else %}
+        <li class="py-3 text-base-content/70">No builds yet. The first one will show here.</li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+
+    {% if recent_logs is not none %}
+    <section class="min-w-0 grow-2 basis-72">
+      <div class="flex items-baseline justify-between gap-3">
+        <h2 class="font-display text-2xl font-semibold">Recent activity</h2>
+        <a class="link" href="{{ url_for('logs.view_logs') }}">All activity</a>
+      </div>
+      <ul class="mt-3 divide-y divide-base-content/10 border-t border-base-content/10">
+        {% for log in recent_logs %}
+        <li class="py-3">
+          <p class="wrap-anywhere">{{ log.description or log.action }}</p>
+          <p class="text-sm text-base-content/70" title="{{ log.created_at|localtime }}">{% if log.user %}{{ log.user.username }}, {% endif %}{{ log.created_at|timeago }}</p>
+        </li>
+        {% else %}
+        <li class="py-3 text-base-content/70">No activity yet.</li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
   </div>
 </div>
 {% endblock %}

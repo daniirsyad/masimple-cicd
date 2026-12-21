@@ -18,6 +18,18 @@ from app.utils.system_config import get_system_config
 RESET_TOKEN_TTL_MINUTES = 15
 
 
+def _safe_next(target):
+    """`target` if it's a path on this site, else None: ?next= comes from the
+    link, so an outside address there would send people to a fake page right
+    after signing in. Browsers read "//host" and "/\\host" as another site,
+    and drop tabs and newlines first."""
+    if not target or not target.startswith("/") or target.startswith("//"):
+        return None
+    if "\\" in target or any(ord(char) <= 32 for char in target):
+        return None
+    return target
+
+
 @auth_bp.route("/login", methods=["GET", "POST"])
 def login():
     if current_user.is_authenticated:
@@ -80,7 +92,7 @@ def login():
                 target_id=str(user.id) if user else None,
                 description=f"Failed login attempt for username '{form.username.data}'",
             )
-            flash("Invalid username or password.", "error")
+            flash("That username and password don't match. Check both and try again.", "error")
             return render_template("auth/login.html", form=form)
 
         user.failed_login_attempts = 0
@@ -100,8 +112,7 @@ def login():
         notify_security_contact(login_text)
         discord_notify_security_contact(login_text)
 
-        next_page = request.args.get("next")
-        return redirect(next_page or url_for("main.index"))
+        return redirect(_safe_next(request.args.get("next")) or url_for("main.index"))
 
     return render_template("auth/login.html", form=form)
 
@@ -202,7 +213,7 @@ def reset_password(token):
         )
         notify_user(user, "✅ Your MASIMPLE CICD password was just reset. If this wasn't you, contact an administrator immediately.")
 
-        flash("Your password has been reset. You can now log in.", "success")
+        flash("Your password has been reset. You can now sign in.", "success")
         return redirect(url_for("auth.login"))
 
     return render_template("auth/reset_password.html", form=form, token=token)

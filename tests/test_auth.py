@@ -1,6 +1,8 @@
 import hashlib
 from datetime import datetime, timedelta
 
+import pytest
+
 from app.extensions import db
 from app.models import PasswordResetToken, User
 from app.utils.system_config import get_system_config
@@ -28,7 +30,26 @@ def test_login_with_invalid_credentials_shows_error(client, admin_user):
 
     assert response.status_code == 200
     assert response.request.path == "/login"
-    assert b"Invalid username or password" in response.data
+    assert b"That username and password don" in response.data
+
+
+@pytest.mark.parametrize(
+    ("target", "expected"),
+    [
+        ("/users/?page=2", "/users/?page=2"),
+        ("https://evil.example/", "/"),
+        ("//evil.example/", "/"),
+        ("/\\evil.example/", "/"),
+        ("/\t/evil.example/", "/"),
+        ("javascript:alert(1)", "/"),
+    ],
+)
+def test_login_only_follows_next_within_this_site(client, admin_user, target, expected):
+    response = client.post(
+        "/login", query_string={"next": target}, data={"username": "admin_test", "password": ADMIN_PASSWORD}
+    )
+    assert response.status_code == 302
+    assert response.location == expected
 
 
 def test_unauthenticated_request_to_permission_protected_route_redirects_to_login(client):
@@ -103,7 +124,7 @@ class TestLoginLockout:
         response = client.post(
             "/login", data={"username": "admin_test", "password": "WrongPassword!"}, follow_redirects=True
         )
-        assert b"Invalid username or password" in response.data
+        assert b"That username and password don" in response.data
         assert b"locked" not in response.data
 
     def test_nonexistent_username_never_touches_lockout_state(self, client, app):
@@ -206,6 +227,17 @@ class TestResetPassword:
             db.session.add(token)
             db.session.commit()
         return raw_token
+
+    def test_reset_page_shows_both_fields_and_their_errors(self, client, admin_user, app):
+        raw_token = self._create_token(app, admin_user)
+        page = client.get(f"/reset-password/{raw_token}").data.decode()
+        assert 'data-show-password="password"' in page
+        assert 'data-show-password="confirm_password"' in page
+
+        page = client.post(
+            f"/reset-password/{raw_token}", data={"password": "NewPass123!", "confirm_password": "Other123!"}
+        ).data.decode()
+        assert "Passwords must match." in page
 
     def test_valid_token_resets_the_password_and_logs_in_works_afterward(self, client, admin_user, app):
         raw_token = self._create_token(app, admin_user)
