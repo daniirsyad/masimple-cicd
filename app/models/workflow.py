@@ -28,6 +28,10 @@ class Workflow(db.Model):
     # Free-text group shown as one card on the Workflows page, like
     # Builder.group_name / DeploymentManifest.group_name. Null = Ungrouped.
     group_name = db.Column(db.String, nullable=True)
+    # How the canvas looks, nothing a run reads: {"positions": {step id: [x, y]}
+    # (empty = laid out automatically), "wires": {step id: step id} between
+    # steps off the line}.
+    canvas_layout = db.Column(db.JSON, nullable=True)
     is_active = db.Column(db.Boolean, default=True, nullable=False)
     created_by = db.Column(UUID(as_uuid=True), db.ForeignKey("users.id"), nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
@@ -40,6 +44,11 @@ class Workflow(db.Model):
     allowed_roles = db.relationship(
         "Role", secondary=workflow_roles, backref=db.backref("allowed_workflows", lazy="dynamic")
     )
+
+    @property
+    def line_steps(self):
+        """Query for the steps a run goes through (not the ones off the line)."""
+        return self.steps.filter_by(on_line=True)
 
     def is_accessible_to(self, user):
         if user.has_permission("workflow.manage"):

@@ -133,7 +133,7 @@ def _release_waiting_runs():
             skip_waiting_runs([run], f"Skipped because {before.workflow_label} {what}.")
             continue
         workflow = run.workflow
-        if workflow is None or not workflow.is_active or workflow.steps.count() == 0:
+        if workflow is None or not workflow.is_active or workflow.line_steps.count() == 0:
             problem = "is paused" if workflow is not None and not workflow.is_active else "has no steps"
             skip_waiting_runs([run], f"Skipped because this workflow {problem}." if workflow else "Skipped.")
             continue
@@ -163,12 +163,12 @@ def fail_active_runs(runs, reason):
 
 
 def _first_step(workflow_id):
-    return WorkflowStep.query.filter_by(workflow_id=workflow_id).order_by(WorkflowStep.order).first()
+    return WorkflowStep.query.filter_by(workflow_id=workflow_id, on_line=True).order_by(WorkflowStep.order).first()
 
 
 def _next_step(step):
     return (
-        WorkflowStep.query.filter_by(workflow_id=step.workflow_id)
+        WorkflowStep.query.filter_by(workflow_id=step.workflow_id, on_line=True)
         .filter(WorkflowStep.order > step.order)
         .order_by(WorkflowStep.order)
         .first()

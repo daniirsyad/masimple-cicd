@@ -5,32 +5,22 @@ from flask_login import current_user
 from sqlalchemy.orm import joinedload, selectinload
 
 from app.blueprints.workflows import workflows_bp
-from app.blueprints.workflows.forms import (
-    ApproveBuildStepForm,
-    BuildStepForm,
-    CheckStepForm,
-    DeployStepForm,
-    WorkflowForm,
-)
+from app.blueprints.workflows.canvas import CanvasError, canvas_payload, save_canvas
+from app.blueprints.workflows.forms import ApproveBuildStepForm, WorkflowForm
 from app.extensions import db
 from app.models import (
-    Builder,
     ChangeType,
-    DeploymentManifest,
     ImageBuild,
     Role,
     Workflow,
     WorkflowRun,
     WorkflowStep,
-    WorkflowStepGroup,
     WorkflowStepRun,
 )
 from app.services.build.prefill import compute_build_prefill
 from app.services.build.versioning import BUMP_TYPES
 from app.services.workflow.resolver import (
     resolve_builders_from_selection,
-    resolve_step_builders,
-    resolve_step_manifests,
 )
 from app.services.workflow.worker import (
     approve_awaiting_step,
@@ -43,8 +33,6 @@ from app.services.workflow.worker import (
 )
 from app.utils.decorators import permission_required
 from app.utils.logger import log_activity
-
-AUTO_GENERATE_CHOICE = ("", "— Auto (generate at run time) —")
 
 CREATE_PREFIX = "create-workflow-"
 
@@ -65,59 +53,15 @@ def _apply_allowed_roles(workflow, form):
     workflow.allowed_roles = Role.query.filter(Role.id.in_(selected_ids)).all() if selected_ids else []
 
 
-def _change_type_choices(include_auto=False):
-    choices = [
+def _change_type_choices():
+    return [
         (str(ct.id), ct.name)
         for ct in ChangeType.query.filter_by(is_active=True).order_by(ChangeType.name).all()
     ]
-    return [AUTO_GENERATE_CHOICE] + choices if include_auto else choices
 
 
-def _bump_type_choices(include_auto=False):
-    choices = [(bump_type, bump_type.capitalize()) for bump_type in BUMP_TYPES]
-    return [AUTO_GENERATE_CHOICE] + choices if include_auto else choices
-
-
-def _builder_group_name_choices():
-    # Only groups with at least one active member — a disabled Builder alone
-    # shouldn't keep its group selectable for new steps (existing steps
-    # already referencing the group still resolve whatever's still active in
-    # it, via resolve_builders_from_selection).
-    names = [
-        row[0]
-        for row in Builder.query.with_entities(Builder.group_name)
-        .filter(Builder.group_name.isnot(None), Builder.is_active.is_(True))
-        .distinct()
-        .order_by(Builder.group_name)
-    ]
-    return [(name, name) for name in names]
-
-
-def _ungrouped_builder_choices():
-    return [
-        (str(b.id), b.name)
-        for b in Builder.query.filter_by(group_name=None, is_active=True).order_by(Builder.name).all()
-    ]
-
-
-def _manifest_group_name_choices():
-    names = [
-        row[0]
-        for row in DeploymentManifest.query.with_entities(DeploymentManifest.group_name)
-        .filter(DeploymentManifest.group_name.isnot(None), DeploymentManifest.is_active.is_(True))
-        .distinct()
-        .order_by(DeploymentManifest.group_name)
-    ]
-    return [(name, name) for name in names]
-
-
-def _ungrouped_manifest_choices():
-    return [
-        (str(m.id), m.name)
-        for m in DeploymentManifest.query.filter_by(group_name=None, is_active=True)
-        .order_by(DeploymentManifest.name)
-        .all()
-    ]
+def _bump_type_choices():
+    return [(bump_type, bump_type.capitalize()) for bump_type in BUMP_TYPES]
 
 
 def _workflow_or_404(workflow_id):
@@ -125,17 +69,6 @@ def _workflow_or_404(workflow_id):
     if not workflow.is_accessible_to(current_user):
         abort(403)
     return workflow
-
-
-def _step_target_summary(step):
-    """Display-only: what a step currently resolves to, right now — a live
-    preview using the exact same resolver the orchestrator itself uses (see
-    app/services/workflow/resolver.py), so the workflow detail page never
-    shows a stale/frozen list.
-    """
-    if step.step_type == "build":
-        return [builder.name for builder in resolve_step_builders(step)]
-    return [manifest.name for manifest in resolve_step_manifests(step)]
 
 
 def _visible_active_workflows():
@@ -171,7 +104,7 @@ def _step_counts_for(workflows):
         return {}
     rows = (
         db.session.query(WorkflowStep.workflow_id, db.func.count(WorkflowStep.id))
-        .filter(WorkflowStep.workflow_id.in_(ids))
+        .filter(WorkflowStep.workflow_id.in_(ids), WorkflowStep.on_line.is_(True))
         .group_by(WorkflowStep.workflow_id)
         .all()
     )
@@ -320,59 +253,26 @@ def create_workflow():
     return _render_index(create_form=form, open_modal="create-workflow-modal")
 
 
-def _render_view(workflow, edit_form=None, build_form=None, deploy_form=None, check_form=None, open_modal=None):
+def _render_view(workflow, edit_form=None, open_modal=None):
     if edit_form is None:
         edit_form = WorkflowForm(obj=workflow)
         edit_form.allowed_role_ids.data = [str(role.id) for role in workflow.allowed_roles]
     edit_form.allowed_role_ids.choices = _role_choices()
 
-    if build_form is None:
-        build_form = BuildStepForm()
-    build_form.group_names.choices = _builder_group_name_choices()
-    build_form.builder_ids.choices = _ungrouped_builder_choices()
-    build_form.bump_type.choices = _bump_type_choices(include_auto=True)
-    build_form.change_type_id.choices = _change_type_choices(include_auto=True)
-
-    if deploy_form is None:
-        deploy_form = DeployStepForm()
-    deploy_form.group_names.choices = _manifest_group_name_choices()
-    deploy_form.manifest_ids.choices = _ungrouped_manifest_choices()
-
-    if check_form is None:
-        check_form = CheckStepForm()
-    check_form.group_names.choices = deploy_form.group_names.choices
-    check_form.manifest_ids.choices = deploy_form.manifest_ids.choices
-
-    steps = workflow.steps.all()
-    step_summaries = {step.id: _step_target_summary(step) for step in steps}
     runs = workflow.runs.order_by(WorkflowRun.created_at.desc()).limit(20).all()
-
-    # What deleting the workflow / each step would affect, shown in their confirms.
     run_count = workflow.runs.count()
     delete_workflow_impact = (
         f"{run_count} past run(s) keep its name; a run in progress stops." if run_count else None
     )
-    step_delete_impacts = {}
-    for step in steps:
-        step_run_count = WorkflowStepRun.query.filter_by(workflow_step_id=step.id).count()
-        step_delete_impacts[step.id] = (
-            f"{step_run_count} past run(s) of it stay in run history; a run on this step stops."
-            if step_run_count
-            else None
-        )
+    canvas = canvas_payload(workflow)
 
     return render_template(
         "workflows/view.html",
         workflow=workflow,
-        steps=steps,
-        step_summaries=step_summaries,
+        canvas=canvas,
         runs=runs,
         delete_workflow_impact=delete_workflow_impact,
-        step_delete_impacts=step_delete_impacts,
         edit_form=edit_form,
-        build_form=build_form,
-        deploy_form=deploy_form,
-        check_form=check_form,
         open_modal=open_modal,
         group_name_suggestions=_group_name_suggestions(),
     )
@@ -485,88 +385,13 @@ def restore_workflow(workflow_id):
     return redirect(url_for("workflows.archived"))
 
 
-def _next_step_order(workflow_id):
-    max_order = db.session.query(db.func.max(WorkflowStep.order)).filter_by(workflow_id=workflow_id).scalar()
-    return 0 if max_order is None else max_order + 1
-
-
-@workflows_bp.route("/<uuid:workflow_id>/steps/build", methods=["POST"])
-@permission_required("workflow.manage")
-def add_build_step(workflow_id):
-    workflow = Workflow.query.get_or_404(workflow_id)
-    form = BuildStepForm()
-    form.group_names.choices = _builder_group_name_choices()
-    form.builder_ids.choices = _ungrouped_builder_choices()
-    form.bump_type.choices = _bump_type_choices(include_auto=True)
-    form.change_type_id.choices = _change_type_choices(include_auto=True)
-
-    if form.validate_on_submit():
-        if not form.group_names.data and not form.builder_ids.data:
-            flash("Select at least one Builder group or individual Builder.", "error")
-            return _render_view(workflow, build_form=form, open_modal="add-build-step-modal")
-
-        auto = form.auto_generate_build_metadata.data
-        if not auto and (not form.bump_type.data or not form.change_type_id.data or not (form.object.data or "").strip()):
-            flash(
-                "Fill in Version Bump, Change Type, and Object — or enable auto-generate at run time.", "error"
-            )
-            return _render_view(workflow, build_form=form, open_modal="add-build-step-modal")
-
-        step = WorkflowStep(
-            workflow_id=workflow.id,
-            order=_next_step_order(workflow.id),
-            step_type="build",
-            on_failure=form.on_failure.data,
-            auto_generate_build_metadata=auto,
-            require_review_before_build=form.require_review_before_build.data,
-            bump_type=None if auto else form.bump_type.data,
-            change_type_id=None if auto else uuid.UUID(form.change_type_id.data),
-            object=None if auto else form.object.data.strip(),
-            additional_description=(form.additional_description.data or "").strip() or None,
-        )
-        db.session.add(step)
-        db.session.flush()  # assign step.id so the group/item rows below can reference it
-
-        for group_name in form.group_names.data:
-            db.session.add(WorkflowStepGroup(workflow_step_id=step.id, group_name=group_name))
-
-        selected_ids = {uuid.UUID(bid) for bid in form.builder_ids.data}
-        step.selected_builders = Builder.query.filter(Builder.id.in_(selected_ids)).all() if selected_ids else []
-
-        db.session.commit()
-
-        log_activity(
-            action="ADD_WORKFLOW_STEP",
-            target_type="workflow",
-            target_id=str(workflow.id),
-            description=f"Added a build step to workflow '{workflow.name}'",
-        )
-
-        flash("Build step added.", "success")
-        return redirect(url_for("workflows.view_workflow", workflow_id=workflow.id))
-
-    return _render_view(workflow, build_form=form, open_modal="add-build-step-modal")
-
-
 @workflows_bp.route("/<uuid:workflow_id>/steps/build/preview", methods=["POST"])
 @permission_required("workflow.manage")
 def build_step_preview(workflow_id):
-    """AJAX-only, fired automatically whenever the Add Build Step modal's
-    group/builder checkboxes change — no separate "Preview" button, unlike
-    the Image Builder trigger modal's own click-to-preview (see
-    builders.routes.build_preview) — since a step's target selection is
-    itself made inside this modal via checkboxes, not chosen beforehand.
-
-    Resolves the currently-checked selection the same way the orchestrator
-    itself would (resolve_builders_from_selection) and returns the same
-    heuristic Bump Type guess plus AI-assisted Object/Change Type/
-    Description draft (compute_build_prefill) to pre-fill the rest of the
-    form. Every field stays editable; nothing is submitted until "Add Build
-    Step" is actually clicked — and note this only pre-fills the step's
-    *authoring-time* values, which then replay unchanged on every future run
-    of this step (same as every other WorkflowStep field today); it does not
-    change WorkflowStep's existing "captured once, not re-resolved per run"
-    design.
+    """The canvas's "Fill in from commits" on a build card set by hand: the
+    same version bump guess and AI draft (compute_build_prefill) as the Image
+    Builder's "Preview from Git", for the card's current selection. It only
+    fills the card's fields; every later run replays what gets saved.
     """
     _workflow_or_404(workflow_id)
 
@@ -602,123 +427,28 @@ def build_step_preview(workflow_id):
     )
 
 
-def _add_manifest_step(workflow, form, step_type):
-    """A deploy or check step: both pick Manifest groups and/or ungrouped Manifests."""
-    form.group_names.choices = _manifest_group_name_choices()
-    form.manifest_ids.choices = _ungrouped_manifest_choices()
-    modal = f"add-{step_type}-step-modal"
-    form_kwarg = {f"{step_type}_form": form}
-
-    if not form.validate_on_submit():
-        return _render_view(workflow, open_modal=modal, **form_kwarg)
-    if not form.group_names.data and not form.manifest_ids.data:
-        flash("Select at least one Manifest group or individual Manifest.", "error")
-        return _render_view(workflow, open_modal=modal, **form_kwarg)
-
-    step = WorkflowStep(
-        workflow_id=workflow.id,
-        order=_next_step_order(workflow.id),
-        step_type=step_type,
-        on_failure=form.on_failure.data,
-        check_wait_seconds=form.wait_seconds.data if step_type == "check" else None,
-    )
-    db.session.add(step)
-    db.session.flush()
-
-    for group_name in form.group_names.data:
-        db.session.add(WorkflowStepGroup(workflow_step_id=step.id, group_name=group_name))
-
-    selected_ids = {uuid.UUID(mid) for mid in form.manifest_ids.data}
-    step.selected_manifests = (
-        DeploymentManifest.query.filter(DeploymentManifest.id.in_(selected_ids)).all() if selected_ids else []
-    )
-
-    db.session.commit()
-
-    log_activity(
-        action="ADD_WORKFLOW_STEP",
-        target_type="workflow",
-        target_id=str(workflow.id),
-        description=f"Added a {step_type} step to workflow '{workflow.name}'",
-    )
-
-    flash(f"{step_type.capitalize()} step added.", "success")
-    return redirect(url_for("workflows.view_workflow", workflow_id=workflow.id))
-
-
-@workflows_bp.route("/<uuid:workflow_id>/steps/deploy", methods=["POST"])
+@workflows_bp.route("/<uuid:workflow_id>/steps", methods=["POST"])
 @permission_required("workflow.manage")
-def add_deploy_step(workflow_id):
-    return _add_manifest_step(Workflow.query.get_or_404(workflow_id), DeployStepForm(), "deploy")
-
-
-@workflows_bp.route("/<uuid:workflow_id>/steps/check", methods=["POST"])
-@permission_required("workflow.manage")
-def add_check_step(workflow_id):
-    return _add_manifest_step(Workflow.query.get_or_404(workflow_id), CheckStepForm(), "check")
-
-
-@workflows_bp.route("/<uuid:workflow_id>/steps/<uuid:step_id>/delete", methods=["POST"])
-@permission_required("workflow.manage")
-def delete_step(workflow_id, step_id):
+def save_steps(workflow_id):
+    """Saves the whole canvas at once (js/workflow-canvas.js), so a run never
+    sees a half-rewired line."""
     workflow = Workflow.query.get_or_404(workflow_id)
-    step = WorkflowStep.query.filter_by(id=step_id, workflow_id=workflow.id).first_or_404()
-
-    # A run currently on this step stops; past step runs stay in run history.
-    runs_on_step = WorkflowRun.query.filter_by(current_step_id=step.id)
-    fail_active_runs(runs_on_step.all(), "The step it was on was deleted.")
-    runs_on_step.update({"current_step_id": None}, synchronize_session=False)
-    WorkflowStepRun.query.filter_by(workflow_step_id=step.id).update(
-        {"workflow_step_id": None}, synchronize_session=False
-    )
-    db.session.delete(step)
-    db.session.commit()
-
-    log_activity(
-        action="DELETE_WORKFLOW_STEP",
-        target_type="workflow",
-        target_id=str(workflow.id),
-        description=f"Deleted a step from workflow '{workflow.name}'",
-    )
-
-    flash("Step deleted.", "success")
-    return redirect(url_for("workflows.view_workflow", workflow_id=workflow.id))
-
-
-@workflows_bp.route("/<uuid:workflow_id>/steps/reorder", methods=["POST"])
-@permission_required("workflow.manage")
-def reorder_steps(workflow_id):
-    workflow = Workflow.query.get_or_404(workflow_id)
-    payload = request.get_json(silent=True) or {}
-    step_ids = payload.get("step_ids", [])
-
-    if not isinstance(step_ids, list):
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
         return jsonify({"error": "Invalid payload."}), 400
-
     try:
-        ids = [uuid.UUID(sid) for sid in step_ids]
-    except (ValueError, AttributeError, TypeError):
-        return jsonify({"error": "Invalid step id."}), 400
-
-    steps = {
-        step.id: step
-        for step in WorkflowStep.query.filter(WorkflowStep.workflow_id == workflow.id, WorkflowStep.id.in_(ids)).all()
-    }
-    if len(steps) != len(ids) or len(steps) != workflow.steps.count():
-        return jsonify({"error": "Step list doesn't match this workflow's current steps."}), 400
-
-    for index, step_id in enumerate(ids):
-        steps[step_id].order = index
-    db.session.commit()
+        workflow = save_canvas(workflow.id, payload)
+    except CanvasError as exc:
+        db.session.rollback()
+        return jsonify({"error": str(exc), "step": exc.step}), exc.status
 
     log_activity(
-        action="REORDER_WORKFLOW_STEPS",
+        action="EDIT_WORKFLOW_STEPS",
         target_type="workflow",
         target_id=str(workflow.id),
-        description=f"Reordered steps for workflow '{workflow.name}'",
+        description=f"Changed the steps of workflow '{workflow.name}' ({workflow.line_steps.count()} on the line)",
     )
-
-    return jsonify({"status": "ok"})
+    return jsonify(canvas_payload(workflow))
 
 
 @workflows_bp.route("/<uuid:workflow_id>/run", methods=["POST"])
@@ -730,7 +460,7 @@ def run_workflow(workflow_id):
         flash(f"'{workflow.name}' is inactive — activate it before running.", "error")
         return redirect(url_for("workflows.view_workflow", workflow_id=workflow.id))
 
-    if workflow.steps.count() == 0:
+    if workflow.line_steps.count() == 0:
         flash("Add at least one step before running this workflow.", "error")
         return redirect(url_for("workflows.view_workflow", workflow_id=workflow.id))
 

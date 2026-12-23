@@ -43,9 +43,11 @@ class WorkflowStep(db.Model):
 
     id = db.Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     workflow_id = db.Column(UUID(as_uuid=True), db.ForeignKey("workflows.id"), nullable=False)
-    # Position within the workflow, user-configurable via drag-and-drop (see
-    # workflows.reorder_steps) — same role as DeploymentManifest.order.
+    # Position within the workflow, set by the wires on its canvas (see
+    # app/blueprints/workflows/canvas.py).
     order = db.Column(db.Integer, default=0, nullable=False)
+    # False: kept on the canvas but not wired into the line, so runs skip it.
+    on_line = db.Column(db.Boolean, default=True, server_default=db.true(), nullable=False)
     step_type = db.Column(db.String, nullable=False)
     # "stop" (default): a failed step halts the run, later steps never start.
     # "continue": the run proceeds to the next step anyway; its final status
@@ -53,7 +55,7 @@ class WorkflowStep(db.Model):
     on_failure = db.Column(db.String, default="stop", nullable=False)
     # Only meaningful for step_type="build". Either filled in by hand at
     # authoring time (the three below are then required, see
-    # workflows.routes.add_build_step), or left blank with
+    # workflows/canvas.py), or left blank with
     # auto_generate_build_metadata=True, in which case the orchestrator
     # computes them fresh on every run via the same compute_build_prefill()
     # engine the authoring-time preview already uses (see

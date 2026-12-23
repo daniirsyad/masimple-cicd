@@ -592,3 +592,28 @@ class TestRunInOrderSequence:
             fail_active_runs([second], "Workflow 'wf1' was deleted.")
             db.session.commit()
             assert second.status == "skipped" and second.skipped_reason == "Workflow 'wf1' was deleted."
+
+
+def test_a_run_skips_steps_off_the_line(app, base_entities):
+    with app.app_context():
+        workflow = Workflow(name="wf")
+        db.session.add(workflow)
+        db.session.flush()
+        manifest = _make_manifest()
+        steps = [_make_deploy_step(workflow, [manifest], order=n) for n in range(4)]
+        steps[0].on_line = steps[2].on_line = False
+        db.session.commit()
+        run_id = enqueue_workflow_run(workflow, None).id
+        on_line = [steps[1].id, steps[3].id]
+
+    for _ in range(3):
+        _tick(app)
+        with app.app_context():
+            DeploymentRun.query.update({"status": "success"})
+            db.session.commit()
+        _tick(app)
+
+    with app.app_context():
+        assert db.session.get(WorkflowRun, run_id).status == "success"
+        step_runs = WorkflowStepRun.query.filter_by(workflow_run_id=run_id).order_by(WorkflowStepRun.step_order)
+        assert [step_run.workflow_step_id for step_run in step_runs] == on_line

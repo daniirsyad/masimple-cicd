@@ -590,3 +590,602 @@ html.sidebar-no-anim #app-sidebar details::details-content {
   .login-quote [style],
   .login-quote [style]::after { animation: none; }
 }
+
+/* The workflow canvas (js/workflow-canvas.js, workflows/view.html). One line,
+   like the logo's, runs through every card; a card off it shows a dotted one. */
+.wfc {
+  --wire: var(--color-primary);
+  --wire-w: 5px;
+  --line-y: 56px;
+  --card-w: 268px;
+  --quiet: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+  --hair: color-mix(in oklab, var(--color-base-content) 16%, transparent);
+  --loose: color-mix(in oklab, var(--color-base-content) 38%, transparent);
+  position: relative;
+}
+.wfc-canvas {
+  position: relative;
+  margin-top: 0.25rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  background: var(--color-base-100);
+  border-radius: var(--radius-box);
+  border: 1px solid var(--hair);
+}
+.wfc-board {
+  position: relative;
+  min-width: 100%;
+}
+.wfc-wires {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+.wfc-wires path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.wfc-wire {
+  stroke: var(--wire);
+  stroke-width: var(--wire-w);
+}
+.wfc-wire.wfc-loose {
+  stroke: var(--loose);
+  stroke-width: 3;
+  stroke-dasharray: 1 8;
+}
+.wfc-wire.wfc-hot {
+  stroke-width: 9;
+}
+.wfc-wire.wfc-temp {
+  stroke-dasharray: 2 10;
+}
+.wfc-wire.wfc-fresh {
+  stroke-dasharray: 1;
+  animation: wfc-draw 0.38s ease-out;
+}
+@keyframes wfc-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.wfc-start {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 44px;
+}
+.wfc-start .wfc-disc {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--wire);
+  color: var(--color-primary-content);
+  display: grid;
+  place-items: center;
+}
+[data-theme=dark] .wfc-start .wfc-disc {
+  color: #fff;
+}
+.wfc-start span,
+.wfc-finish span {
+  font-size: 0.8rem;
+  color: var(--quiet);
+  white-space: nowrap;
+  margin-top: 0.3rem;
+}
+.wfc-finish {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 44px;
+}
+.wfc-finish i {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: var(--wire-w) solid var(--wire);
+  background: var(--color-base-100);
+}
+.wfc-loose-title {
+  position: absolute;
+  font-size: 0.9rem;
+  color: var(--quiet);
+  border-top: 1px solid var(--hair);
+  padding-top: 0.8rem;
+  left: 24px;
+  right: 24px;
+}
+.wfc-loose-title b {
+  color: var(--color-base-content);
+}
+
+.wfc-step {
+  position: absolute;
+  width: var(--card-w);
+  background: var(--color-base-100);
+  border: 1.5px solid var(--hair);
+  border-radius: 0.8rem;
+}
+.wfc-step.wfc-on {
+  border-color: color-mix(in oklab,var(--wire) 45%,var(--hair));
+}
+.wfc-step.wfc-open {
+  z-index: 5;
+  border-color: var(--wire);
+}
+.wfc-step.wfc-dragging {
+  z-index: 9;
+  cursor: grabbing;
+  opacity: 0.93;
+}
+.wfc-step.wfc-no {
+  opacity: 0.4;
+}
+.wfc-step.wfc-can {
+  outline: 3px solid color-mix(in oklab,var(--wire) 35%,transparent);
+  outline-offset: 2px;
+  cursor: pointer;
+}
+.wfc-step header {
+  height: var(--line-y);
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0 0.4rem 0 0.9rem;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.wfc-step header svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.wfc-step h2 {
+  font: 600 1.16rem/1 var(--font-display);
+  flex: 1;
+  min-width: 0;
+}
+.wfc-step .wfc-num {
+  font: 600 1.16rem/1 var(--font-display);
+  color: var(--primary-text);
+  min-width: 0.7rem;
+}
+.wfc-through {
+  position: absolute;
+  left: -1.5px;
+  right: -1.5px;
+  top: calc(var(--line-y) - var(--wire-w)/2 - 1.5px);
+  height: var(--wire-w);
+  background: var(--wire);
+}
+.wfc-step.wfc-off .wfc-through {
+  height: 3px;
+  margin-top: 1px;
+  background: repeating-linear-gradient(90deg,var(--loose) 0 3px,transparent 3px 9px);
+}
+.wfc-step.wfc-off header {
+  color: var(--quiet);
+}
+.wfc-port {
+  position: absolute;
+  width: 36px;
+  height: 36px;
+  top: calc(var(--line-y) - 19.5px);
+  display: grid;
+  place-items: center;
+  cursor: crosshair;
+  touch-action: none;
+  z-index: 2;
+  border-radius: 50%;
+}
+.wfc-port::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--color-base-100);
+  border: 4px solid var(--wire);
+  transition: transform 0.12s;
+}
+.wfc-off .wfc-port::before {
+  border-color: var(--loose);
+}
+.wfc-port:hover::before,
+.wfc-port.wfc-armed::before {
+  transform: scale(1.35);
+  background: var(--wire);
+}
+.wfc-port.wfc-in {
+  left: -19.5px;
+}
+.wfc-port.wfc-out {
+  right: -19.5px;
+}
+.wfc-start .wfc-port {
+  top: 4px;
+  right: -18px;
+}
+.wfc-body {
+  padding: 0.95rem 0.9rem 0.75rem;
+  font-size: 0.9rem;
+  line-height: 1.42;
+}
+.wfc-targets {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.wfc-say {
+  color: var(--quiet);
+  margin-top: 0.25rem;
+  font-size: 0.84rem;
+}
+.wfc-warn {
+  color: var(--color-warning);
+  font-weight: 600;
+}
+.wfc-problem {
+  color: var(--color-error);
+  font-size: 0.84rem;
+  font-weight: 600;
+  margin-bottom: 0.6rem;
+}
+.wfc-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+.wfc-foot .btn {
+  margin-left: -0.5rem;
+}
+
+/* editing inside the card */
+.wfc-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+.wfc-f>label,
+.wfc-f>.wfc-lab {
+  display: block;
+  font-size: 0.84rem;
+  font-weight: 600;
+  margin-bottom: 0.28rem;
+}
+.wfc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-bottom: 0.4rem;
+}
+.wfc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1rem;
+  border: 1px solid var(--hair);
+  border-radius: 0.4rem;
+  padding: 0.08rem 0.1rem 0.08rem 0.5rem;
+  font-size: 0.84rem;
+  background: var(--color-base-200);
+}
+.wfc-chip small {
+  color: var(--quiet);
+  margin-left: 0.3rem;
+  font-size: 0.78rem;
+}
+.wfc-chip button {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 0.3rem;
+}
+.wfc-chip button:hover {
+  color: var(--color-error);
+}
+.wfc-seg {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  border: 1px solid var(--hair);
+  border-radius: 0.5rem;
+  overflow: hidden;
+}
+.wfc-seg label {
+  position: relative;
+  text-align: center;
+  font-size: 0.84rem;
+  padding: 0.36rem 0.2rem;
+  cursor: pointer;
+}
+.wfc-seg label+label {
+  border-left: 1px solid var(--hair);
+}
+.wfc-seg input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  cursor: pointer;
+}
+.wfc-seg label:has(:checked) {
+  background: var(--color-neutral);
+  color: var(--color-neutral-content);
+}
+.wfc-seg label:has(:focus-visible) {
+  outline: 3px solid var(--wire);
+  outline-offset: -3px;
+}
+.wfc-tick {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  font-size: 0.86rem;
+  cursor: pointer;
+}
+.wfc-edit .input,
+.wfc-edit .select,
+.wfc-edit .textarea {
+  width: 100%;
+}
+
+/* the label on a wire: the step's failure rule, plus insert and cut */
+.wfc-rule {
+  position: absolute;
+  transform: translate(-50%,-50%);
+  display: flex;
+  align-items: center;
+  z-index: 3;
+}
+.wfc-rule>.wfc-cond,
+.wfc-rule>button {
+  background: var(--color-base-100);
+  border: 1.5px solid var(--wire);
+  height: 28px;
+  font-size: 0.8rem;
+  line-height: 1;
+  color: var(--color-base-content);
+  white-space: nowrap;
+}
+.wfc-rule .wfc-cond {
+  border-radius: 14px;
+  padding: 0 0.6rem;
+  display: flex;
+  align-items: center;
+}
+.wfc-rule.wfc-either .wfc-cond {
+  border-style: dashed;
+}
+.wfc-rule.wfc-loose>* {
+  border-color: var(--loose);
+}
+.wfc-rule .wfc-tool {
+  position: absolute;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+.wfc-rule .wfc-add {
+  left: calc(50% - 33px);
+  top: -36px;
+}
+.wfc-rule .wfc-cut {
+  left: calc(50% + 3px);
+  top: -36px;
+}
+.wfc-rule::before {
+  content: "";
+  position: absolute;
+  inset: -40px -12px -8px;
+  z-index: -1;
+}
+.wfc-rule:hover .wfc-tool,
+.wfc-rule:focus-within .wfc-tool {
+  opacity: 1;
+  pointer-events: auto;
+}
+.wfc-rule button:hover {
+  background: var(--color-base-200);
+}
+.wfc-rule svg {
+  width: 15px;
+  height: 15px;
+}
+
+.wfc-pop {
+  position: absolute;
+  z-index: 30;
+  background: var(--color-base-100);
+  border: 1px solid var(--hair);
+  border-radius: 0.7rem;
+  padding: 0.3rem;
+  min-width: 225px;
+  box-shadow: 0 8px 24px color-mix(in oklab,var(--color-neutral) 22%,transparent);
+}
+.wfc-pop button {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  padding: 0.5rem 0.6rem;
+  border-radius: 0.45rem;
+  font-size: 0.9rem;
+}
+.wfc-pop button:hover:not(:disabled),
+.wfc-pop button:focus-visible {
+  background: var(--color-base-200);
+}
+.wfc-pop button:disabled {
+  opacity: 0.4;
+}
+.wfc-pop button svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.wfc-pop small {
+  display: block;
+  color: var(--quiet);
+  font-size: 0.79rem;
+}
+.wfc-pop .wfc-bad {
+  color: var(--color-error);
+}
+.wfc-note {
+  position: fixed;
+  left: 50%;
+  bottom: 1.4rem;
+  transform: translateX(-50%);
+  z-index: 50;
+  background: var(--color-neutral);
+  color: var(--color-neutral-content);
+  border-radius: 0.7rem;
+  padding: 0.6rem 0.7rem 0.6rem 1rem;
+  font-size: 0.9rem;
+  display: flex;
+  gap: 0.8rem;
+  align-items: center;
+  max-width: min(92vw,34rem);
+}
+.wfc-note[hidden] {
+  display: none;
+}
+.wfc-note button {
+  font-weight: 600;
+  text-decoration: underline;
+  padding: 0.2rem 0.4rem;
+}
+.wfc-empty {
+  position: absolute;
+  left: 130px;
+  top: 42px;
+  max-width: 24rem;
+}
+.wfc-empty h2 {
+  font: 600 1.25rem/1.2 var(--font-display);
+  margin-bottom: 0.3rem;
+}
+.wfc :is(button,
+.wfc-port):focus-visible {
+  outline: 3px solid var(--wire);
+  outline-offset: 2px;
+}
+
+/* phone: one column, the line runs down the left edge */
+.wfc-tall {
+  --line-x: 24.5px;
+}
+.wfc-tall .wfc-step {
+  width: auto;
+  left: 16px!important;
+  right: 16px;
+}
+.wfc-tall .wfc-step header {
+  padding-left: 52px;
+  cursor: default;
+  touch-action: auto;
+}
+.wfc-tall .wfc-body {
+  padding-left: 52px;
+  padding-top: 0;
+}
+.wfc-tall .wfc-through {
+  left: calc(var(--line-x) - var(--wire-w)/2);
+  right: auto;
+  top: 0;
+  bottom: 0;
+  width: var(--wire-w);
+  height: auto;
+}
+.wfc-tall .wfc-step.wfc-off .wfc-through {
+  width: 3px;
+  height: auto;
+  margin: 0;
+  background: repeating-linear-gradient(var(--loose) 0 3px,transparent 3px 9px);
+}
+.wfc-tall .wfc-port {
+  left: calc(var(--line-x) - 18px);
+  right: auto;
+}
+.wfc-tall .wfc-port.wfc-in {
+  top: -18px;
+}
+.wfc-tall .wfc-port.wfc-out {
+  top: auto;
+  bottom: -18px;
+}
+.wfc-tall .wfc-start {
+  flex-direction: row;
+  gap: 0.6rem;
+  width: auto;
+}
+.wfc-tall .wfc-start .wfc-port {
+  left: 4px;
+  top: 26px;
+}
+.wfc-tall .wfc-rule {
+  transform: translate(0,-50%);
+}
+.wfc-tall .wfc-rule .wfc-tool {
+  position: static;
+  opacity: 1;
+  pointer-events: auto;
+  margin-left: 0.35rem;
+}
+.wfc-tall .wfc-rule::before {
+  display: none;
+}
+.wfc-tall .wfc-finish {
+  flex-direction: row;
+  gap: 0.6rem;
+  width: auto;
+}
+.wfc-tall .wfc-finish span,
+.wfc-tall .wfc-start span {
+  margin: 0;
+}
+.wfc-tall .wfc-loose-title {
+  left: 16px;
+  right: 16px;
+}
+@media(hover:none) {
+  .wfc-rule .wfc-tool {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+@media(prefers-reduced-motion:reduce) {
+  .wfc-wire.wfc-fresh {
+    animation: none;
+    stroke-dasharray: none;
+  }
+  .wfc-port::before,
+  .wfc-rule .wfc-tool {
+    transition: none;
+  }
+}
+.wfc-readonly .wfc-step header {
+  cursor: default;
+  touch-action: auto;
+}
+.wfc-readonly .wfc-port {
+  pointer-events: none;
+}

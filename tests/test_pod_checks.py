@@ -279,22 +279,6 @@ class TestRoutes:
 
 
 class TestWorkflowCheckStep:
-    def test_add_check_step(self, app, deployed, perm_client):
-        client = perm_client("workflow.view", "workflow.manage")
-        with app.app_context():
-            workflow = Workflow(name="wf")
-            db.session.add(workflow)
-            db.session.commit()
-            workflow_id = workflow.id
-        response = client.post(f"/workflows/{workflow_id}/steps/check", data={
-            "manifest_ids": [str(deployed["manifest"])], "wait_seconds": "300", "on_failure": "stop",
-        })
-        assert response.status_code == 302
-        with app.app_context():
-            step = WorkflowStep.query.filter_by(workflow_id=workflow_id).one()
-            assert step.step_type == "check" and step.check_wait_seconds == 300
-        assert b"Check pods of" in client.get(f"/workflows/{workflow_id}").data
-
     def test_step_follows_its_check(self, app, deployed, monkeypatch, perm_client):
         _fake_cluster(monkeypatch, [_workload(True)])
         with app.app_context():

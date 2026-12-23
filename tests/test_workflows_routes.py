@@ -140,11 +140,11 @@ class TestPermissionGating:
         response = client.get("/workflows/")
         assert response.status_code in (302, 401)
 
-    def test_add_build_step_requires_workflow_manage(self, view_only_client, app):
+    def test_saving_steps_requires_workflow_manage(self, view_only_client, app):
         with app.app_context():
             workflow = _make_workflow()
             workflow_id = workflow.id
-        response = view_only_client.post(f"/workflows/{workflow_id}/steps/build", data={})
+        response = view_only_client.post(f"/workflows/{workflow_id}/steps", json={})
         assert response.status_code == 403
 
     def test_run_requires_workflow_run(self, view_only_client, app):
@@ -297,7 +297,7 @@ def _form_html(html, action_substring):
 
 
 class TestDetailPageIncludesCsrfTokens:
-    """Regression test: the Run/Delete Workflow/Delete Step forms were plain
+    """Regression test: the Run/Delete Workflow forms were plain
     HTML forms (not WTForms-backed with hidden_tag()) and were missing their
     csrf_token field entirely, so submitting them failed with "The CSRF
     token is missing" outside of TestingConfig — which disables CSRF here,
@@ -305,7 +305,7 @@ class TestDetailPageIncludesCsrfTokens:
     inspecting the rendered HTML does.
     """
 
-    def test_run_delete_workflow_and_delete_step_forms_include_csrf_token(
+    def test_run_and_delete_workflow_forms_include_csrf_token(
         self, workflow_client, app, base_entities
     ):
         with app.app_context():
@@ -322,7 +322,7 @@ class TestDetailPageIncludesCsrfTokens:
             step.selected_builders = [builder]
             db.session.add(step)
             db.session.commit()
-            workflow_id, step_id = workflow.id, step.id
+            workflow_id = workflow.id
 
         response = workflow_client.get(f"/workflows/{workflow_id}")
         assert response.status_code == 200
@@ -334,8 +334,7 @@ class TestDetailPageIncludesCsrfTokens:
         delete_workflow_form = _form_html(html, f'action="/workflows/{workflow_id}/delete"')
         assert 'name="csrf_token"' in delete_workflow_form
 
-        delete_step_form = _form_html(html, f'action="/workflows/{workflow_id}/steps/{step_id}/delete"')
-        assert 'name="csrf_token"' in delete_step_form
+        assert 'data-csrf="' in html  # the canvas sends it with every save
 
 
 class TestCreateWorkflow:
@@ -348,119 +347,6 @@ class TestCreateWorkflow:
         assert response.status_code == 200
         with app.app_context():
             assert Workflow.query.filter_by(name="Release Pipeline").first() is not None
-
-
-class TestAddBuildStep:
-    def test_group_selection_succeeds(self, workflow_client, app, base_entities):
-        with app.app_context():
-            _make_builder(base_entities, "a", group_name="prod")
-            workflow = _make_workflow()
-            workflow_id = workflow.id
-
-        response = workflow_client.post(
-            f"/workflows/{workflow_id}/steps/build",
-            data={
-                "group_names": ["prod"],
-                "bump_type": "patch",
-                "change_type_id": str(base_entities["change_type_id"]),
-                "object": "svc",
-                "on_failure": "stop",
-            },
-            follow_redirects=True,
-        )
-        assert response.status_code == 200
-        with app.app_context():
-            step = WorkflowStep.query.filter_by(workflow_id=workflow_id).first()
-            assert step is not None
-            assert [g.group_name for g in step.selected_groups] == ["prod"]
-
-    def test_no_selection_shows_error_and_creates_no_step(self, workflow_client, app, base_entities):
-        with app.app_context():
-            workflow = _make_workflow()
-            workflow_id = workflow.id
-
-        response = workflow_client.post(
-            f"/workflows/{workflow_id}/steps/build",
-            data={
-                "bump_type": "patch",
-                "change_type_id": str(base_entities["change_type_id"]),
-                "object": "svc",
-                "on_failure": "stop",
-            },
-            follow_redirects=True,
-        )
-        assert response.status_code == 200
-        assert b"Select at least one Builder group or individual Builder" in response.data
-        with app.app_context():
-            assert WorkflowStep.query.filter_by(workflow_id=workflow_id).count() == 0
-
-    def test_grouped_builder_is_not_a_valid_individual_choice(self, workflow_client, app, base_entities):
-        """A Builder that belongs to a group is only reachable by selecting
-        that group — submitting its id via builder_ids (the ungrouped-only
-        picker) must be rejected, not silently accepted."""
-        with app.app_context():
-            grouped = _make_builder(base_entities, "a", group_name="prod")
-            workflow = _make_workflow()
-            workflow_id = workflow.id
-            grouped_id = str(grouped.id)
-
-        response = workflow_client.post(
-            f"/workflows/{workflow_id}/steps/build",
-            data={
-                "builder_ids": [grouped_id],
-                "bump_type": "patch",
-                "change_type_id": str(base_entities["change_type_id"]),
-                "object": "svc",
-                "on_failure": "stop",
-            },
-        )
-        assert response.status_code == 200  # re-rendered with a validation error, not a redirect
-        with app.app_context():
-            assert WorkflowStep.query.filter_by(workflow_id=workflow_id).count() == 0
-
-
-class TestAddBuildStepAutoGenerate:
-    def test_auto_generate_leaves_metadata_fields_blank(self, workflow_client, app, base_entities):
-        with app.app_context():
-            _make_builder(base_entities, "a", group_name="prod")
-            workflow = _make_workflow()
-            workflow_id = workflow.id
-
-        response = workflow_client.post(
-            f"/workflows/{workflow_id}/steps/build",
-            data={
-                "group_names": ["prod"],
-                "auto_generate_build_metadata": "y",
-                "require_review_before_build": "y",
-                "on_failure": "stop",
-            },
-            follow_redirects=True,
-        )
-        assert response.status_code == 200
-        with app.app_context():
-            step = WorkflowStep.query.filter_by(workflow_id=workflow_id).first()
-            assert step is not None
-            assert step.auto_generate_build_metadata is True
-            assert step.require_review_before_build is True
-            assert step.bump_type is None
-            assert step.change_type_id is None
-            assert step.object is None
-
-    def test_manual_mode_still_requires_the_three_fields(self, workflow_client, app, base_entities):
-        with app.app_context():
-            _make_builder(base_entities, "a", group_name="prod")
-            workflow = _make_workflow()
-            workflow_id = workflow.id
-
-        response = workflow_client.post(
-            f"/workflows/{workflow_id}/steps/build",
-            data={"group_names": ["prod"], "on_failure": "stop"},
-            follow_redirects=True,
-        )
-        assert response.status_code == 200
-        assert b"or enable auto-generate at run time" in response.data
-        with app.app_context():
-            assert WorkflowStep.query.filter_by(workflow_id=workflow_id).count() == 0
 
 
 class TestApproveRejectStepRun:
@@ -691,121 +577,6 @@ class TestBuildStepPreview:
         assert data["commit_count"] == 4  # 2 commits x 2 resolved builders
 
 
-class TestAddDeployStep:
-    def test_item_selection_succeeds(self, workflow_client, app):
-        with app.app_context():
-            manifest = _make_manifest("solo")
-            workflow = _make_workflow()
-            workflow_id = workflow.id
-            manifest_id = str(manifest.id)
-
-        response = workflow_client.post(
-            f"/workflows/{workflow_id}/steps/deploy",
-            data={"manifest_ids": [manifest_id], "on_failure": "continue"},
-            follow_redirects=True,
-        )
-        assert response.status_code == 200
-        with app.app_context():
-            step = WorkflowStep.query.filter_by(workflow_id=workflow_id).first()
-            assert step is not None
-            assert [m.name for m in step.selected_manifests] == ["solo"]
-            assert step.on_failure == "continue"
-
-
-class TestDeleteStep:
-    def test_step_with_run_history_is_deleted_and_history_kept(self, workflow_client, app, base_entities):
-        with app.app_context():
-            workflow = _make_workflow()
-            builder = _make_builder(base_entities)
-            step = WorkflowStep(
-                workflow_id=workflow.id,
-                order=0,
-                step_type="build",
-                on_failure="stop",
-                bump_type="patch",
-                change_type_id=base_entities["change_type_id"],
-                object="svc",
-            )
-            db.session.add(step)
-            db.session.flush()
-            step.selected_builders = [builder]
-            run = WorkflowRun(workflow_id=workflow.id, status="running", current_step_id=step.id)
-            db.session.add(run)
-            db.session.flush()
-            step_run = WorkflowStepRun(
-                workflow_run_id=run.id, workflow_step_id=step.id, step_order=0, step_type="build", status="running"
-            )
-            db.session.add(step_run)
-            db.session.commit()
-            workflow_id, step_id, run_id, step_run_id = workflow.id, step.id, run.id, step_run.id
-
-        response = workflow_client.post(
-            f"/workflows/{workflow_id}/steps/{step_id}/delete", follow_redirects=True
-        )
-        assert response.status_code == 200
-        with app.app_context():
-            assert WorkflowStep.query.get(step_id) is None
-            run = WorkflowRun.query.get(run_id)
-            assert run.status == "failed"  # it was on the deleted step
-            assert run.current_step_id is None
-            step_run = WorkflowStepRun.query.get(step_run_id)
-            assert step_run.workflow_step_id is None
-            assert step_run.status == "failed"
-
-        assert workflow_client.get(f"/workflows/runs/{run_id}").status_code == 200
-
-    def test_step_delete_confirm_mentions_run_history(self, workflow_client, app, base_entities):
-        with app.app_context():
-            workflow = _make_workflow()
-            builder = _make_builder(base_entities)
-            step = WorkflowStep(workflow_id=workflow.id, order=0, step_type="build", on_failure="stop")
-            db.session.add(step)
-            db.session.flush()
-            step.selected_builders = [builder]
-            run = WorkflowRun(workflow_id=workflow.id, status="success")
-            db.session.add(run)
-            db.session.flush()
-            db.session.add(
-                WorkflowStepRun(
-                    workflow_run_id=run.id, workflow_step_id=step.id, step_order=0, step_type="build", status="success"
-                )
-            )
-            db.session.commit()
-            workflow_id, step_id = workflow.id, step.id
-
-        response = workflow_client.get(f"/workflows/{workflow_id}")
-        html = response.data.decode()
-        button = html[html.index(f"delete-step-modal-{step_id}") : html.index(f"delete-step-modal-{step_id}") + 400]
-        assert "disabled" not in button
-        assert "stay in run history" in html
-
-    def test_never_run_step_can_be_deleted(self, workflow_client, app, base_entities):
-        with app.app_context():
-            workflow = _make_workflow()
-            builder = _make_builder(base_entities)
-            step = WorkflowStep(
-                workflow_id=workflow.id,
-                order=0,
-                step_type="build",
-                on_failure="stop",
-                bump_type="patch",
-                change_type_id=base_entities["change_type_id"],
-                object="svc",
-            )
-            db.session.add(step)
-            db.session.flush()
-            step.selected_builders = [builder]
-            db.session.commit()
-            workflow_id, step_id = workflow.id, step.id
-
-        response = workflow_client.post(
-            f"/workflows/{workflow_id}/steps/{step_id}/delete", follow_redirects=True
-        )
-        assert response.status_code == 200
-        with app.app_context():
-            assert WorkflowStep.query.get(step_id) is None
-
-
 class TestDeleteWorkflow:
     def test_workflow_with_run_history_is_deleted_and_runs_keep_its_name(self, workflow_client, app):
         with app.app_context():
@@ -947,38 +718,6 @@ class TestRunWorkflow:
         assert b"is inactive" in response.data
         with app.app_context():
             assert WorkflowRun.query.filter_by(workflow_id=workflow_id).count() == 0
-
-
-class TestReorderSteps:
-    def test_reorders_steps_by_submitted_id_order(self, workflow_client, app, base_entities):
-        with app.app_context():
-            workflow = _make_workflow()
-            builder = _make_builder(base_entities)
-            step_kwargs = dict(
-                workflow_id=workflow.id,
-                step_type="build",
-                on_failure="stop",
-                bump_type="patch",
-                change_type_id=base_entities["change_type_id"],
-                object="svc",
-            )
-            first = WorkflowStep(order=0, **step_kwargs)
-            second = WorkflowStep(order=1, **step_kwargs)
-            db.session.add_all([first, second])
-            db.session.flush()
-            first.selected_builders = [builder]
-            second.selected_builders = [builder]
-            db.session.commit()
-            workflow_id, first_id, second_id = workflow.id, first.id, second.id
-
-        response = workflow_client.post(
-            f"/workflows/{workflow_id}/steps/reorder",
-            json={"step_ids": [str(second_id), str(first_id)]},
-        )
-        assert response.status_code == 200
-        with app.app_context():
-            assert WorkflowStep.query.get(second_id).order == 0
-            assert WorkflowStep.query.get(first_id).order == 1
 
 
 class TestViewRunPageRendering:
