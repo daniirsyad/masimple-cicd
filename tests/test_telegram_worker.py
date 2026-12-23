@@ -1223,3 +1223,30 @@ class TestGroupBuildConfirmCallback:
             assert BuildBatch.query.count() == 0
         assert any("Cancelled" in (a["text"] or "") for a in calls["answered"])
         assert calls["sent"] == []
+
+
+def test_poll_loop_logs_only_the_first_failure_of_a_streak(app, monkeypatch):
+    from app.services.telegram import worker as telegram_worker
+
+    # down, down (quiet), recovered, down again (logged)
+    results = iter([RuntimeError("down"), RuntimeError("down"), True, RuntimeError("down again")])
+    logged = []
+
+    def fake_tick(_app):
+        result = next(results)
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+    def log_or_stop(**kw):
+        logged.append(kw["description"])
+        if len(logged) == 2:
+            raise KeyboardInterrupt  # not an Exception, so the loop can't swallow it
+
+    monkeypatch.setattr(telegram_worker, "_tick", fake_tick)
+    monkeypatch.setattr(telegram_worker.time, "sleep", lambda _s: None)
+    monkeypatch.setattr(telegram_worker, "log_error", log_or_stop)
+    with pytest.raises(KeyboardInterrupt):
+        telegram_worker._poll_loop(app)
+
+    assert "down again" in logged[1]

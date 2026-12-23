@@ -929,18 +929,25 @@ def _run(app):
 
 
 def _poll_loop(app):
+    # Only the first failure of a streak is logged: while Telegram is
+    # unreachable the loop retries every few seconds, and an Error Log row
+    # per retry buries everything else.
+    failing = False
     while True:
         try:
             polled = _tick(app)
         except Exception as exc:
-            with app.app_context():
-                log_error(
-                    source="telegram.worker.poll_loop",
-                    exc=exc,
-                    description=f"Telegram bot poll loop iteration failed: {exc}",
-                )
+            if not failing:
+                with app.app_context():
+                    log_error(
+                        source="telegram.worker.poll_loop",
+                        exc=exc,
+                        description=f"Telegram bot poll loop iteration failed (retrying quietly until it recovers): {exc}",
+                    )
+            failing = True
             time.sleep(ERROR_RETRY_INTERVAL_SECONDS)
             continue
+        failing = False
 
         if not polled:
             time.sleep(DISABLED_POLL_INTERVAL_SECONDS)
