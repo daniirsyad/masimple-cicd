@@ -1,5 +1,7 @@
 import os
 import sys
+import threading
+import time
 
 # Set by worker.py: the standalone worker process is never a reloader parent,
 # even with app.debug on and no gunicorn.
@@ -25,3 +27,32 @@ def is_werkzeug_reloader_parent(app):
     workers being mistaken for a Werkzeug reloader parent.
     """
     return not WORKER_PROCESS and app.debug and "gunicorn" not in sys.modules and os.environ.get("WERKZEUG_RUN_MAIN") != "true"
+
+
+RESTART_DELAY_SECONDS = 5
+
+
+def keep_running(app, loop):
+    """Runs a background loop for the life of the process, starting it again
+    if it crashes. The loops handle their own errors by writing to the
+    database (log_error, a job's final status), so while Postgres is down
+    that raises too and would end the thread for good, with the process still
+    looking healthy. Reported on stderr, the one place that always works.
+    """
+    while True:
+        try:
+            loop(app)
+            return
+        except Exception as exc:
+            reason = (str(exc).strip() or "no message").splitlines()[0]
+            app.logger.error(
+                "%s stopped, restarting in %ss: %s: %s",
+                threading.current_thread().name, RESTART_DELAY_SECONDS, type(exc).__name__, reason,
+            )
+        time.sleep(RESTART_DELAY_SECONDS)
+
+
+def start_worker_thread(app, loop, name):
+    """Every long-running background thread starts here, never with a bare
+    threading.Thread. `loop` is called with the app, possibly more than once."""
+    threading.Thread(target=keep_running, args=(app, loop), daemon=True, name=name).start()

@@ -20,7 +20,7 @@ from app.models import PodCheck, PodCheckResult
 from app.services.deployment.helpers import provider_for_server
 from app.services.deployment.worker import get_current_deployment
 from app.utils.error_logger import log_error
-from app.utils.runtime import is_werkzeug_reloader_parent
+from app.utils.runtime import is_werkzeug_reloader_parent, start_worker_thread
 
 POLL_INTERVAL_SECONDS = 2
 # How often a waiting check re-reads the pods that weren't ready yet.
@@ -221,4 +221,4 @@ def start_worker(app):
         if _worker_started:
             return
         _worker_started = True
-    threading.Thread(target=_poll_loop, args=(app,), daemon=True, name="pod-check-worker").start()
+    start_worker_thread(app, _poll_loop, "pod-check-worker")

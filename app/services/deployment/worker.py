@@ -23,7 +23,7 @@ from app.services.discord.helpers import notify_deploy_started as discord_notify
 from app.services.telegram.helpers import notify_deploy_finished, notify_deploy_started
 from app.utils.error_logger import log_error
 from app.utils.leader import become_leader
-from app.utils.runtime import is_werkzeug_reloader_parent
+from app.utils.runtime import is_werkzeug_reloader_parent, start_worker_thread
 from app.utils.system_config import get_system_config
 
 POLL_INTERVAL_SECONDS = 2
@@ -671,13 +671,9 @@ def start_worker(app):
             return
         _worker_started = True
 
-    thread = threading.Thread(target=_poll_loop, args=(app,), daemon=True, name="deployment-worker")
-    thread.start()
+    start_worker_thread(app, _poll_loop, "deployment-worker")
 
-    heartbeat_thread = threading.Thread(
-        target=_heartbeat_loop, args=(app,), daemon=True, name="deployment-worker-heartbeat"
-    )
-    heartbeat_thread.start()
+    start_worker_thread(app, _heartbeat_loop, "deployment-worker-heartbeat")
 
 
 def start_status_poller(app):
@@ -700,5 +696,4 @@ def start_status_poller(app):
             return
         _poller_started = True
 
-    thread = threading.Thread(target=_status_poll_loop, args=(app,), daemon=True, name="deployment-status-poller")
-    thread.start()
+    start_worker_thread(app, _status_poll_loop, "deployment-status-poller")

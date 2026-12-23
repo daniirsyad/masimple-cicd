@@ -64,7 +64,7 @@ from app.utils.crypto import decrypt
 from app.utils.error_logger import log_error
 from app.utils.leader import become_leader
 from app.utils.logger import log_activity
-from app.utils.runtime import is_werkzeug_reloader_parent
+from app.utils.runtime import is_werkzeug_reloader_parent, start_worker_thread
 from app.utils.system_config import get_system_config
 
 # Telegram itself holds the connection open up to this long waiting for a
@@ -973,5 +973,4 @@ def start_worker(app):
             return
         _worker_started = True
 
-    thread = threading.Thread(target=_run, args=(app,), daemon=True, name="telegram-bot")
-    thread.start()
+    start_worker_thread(app, _run, "telegram-bot")

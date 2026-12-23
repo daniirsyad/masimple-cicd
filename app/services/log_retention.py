@@ -10,7 +10,7 @@ from app.extensions import db
 from app.models import ActivityLog, ErrorLog
 from app.utils.error_logger import log_error
 from app.utils.leader import become_leader
-from app.utils.runtime import is_werkzeug_reloader_parent
+from app.utils.runtime import is_werkzeug_reloader_parent, start_worker_thread
 from app.utils.system_config import get_system_config
 
 PURGE_INTERVAL_SECONDS = 3600
@@ -75,4 +75,4 @@ def start_log_retention(app):
         if _started:
             return
         _started = True
-    threading.Thread(target=_loop, args=(app,), daemon=True, name="log-retention").start()
+    start_worker_thread(app, _loop, "log-retention")

@@ -68,7 +68,7 @@ from app.utils.crypto import decrypt
 from app.utils.error_logger import log_error
 from app.utils.leader import become_leader
 from app.utils.logger import log_activity
-from app.utils.runtime import is_werkzeug_reloader_parent
+from app.utils.runtime import is_werkzeug_reloader_parent, start_worker_thread
 from app.utils.system_config import get_system_config
 
 DISABLED_POLL_INTERVAL_SECONDS = 5
@@ -950,11 +950,18 @@ def _supervise(app):
                 gateway_thread.start()
 
         except Exception as exc:
-            with app.app_context():
-                log_error(
-                    source="discord.worker.supervise", exc=exc,
-                    description=f"Discord bot supervisor loop iteration failed: {exc}",
-                )
+            try:
+                with app.app_context():
+                    log_error(
+                        source="discord.worker.supervise", exc=exc,
+                        description=f"Discord bot supervisor loop iteration failed: {exc}",
+                    )
+            except Exception:
+                # Database down: keep_running starts this loop again, and it
+                # opens a new connection, so don't leave this one answering too.
+                if active_gateway is not None:
+                    active_gateway.stop()
+                raise
 
         time.sleep(DISABLED_POLL_INTERVAL_SECONDS)
 
@@ -977,5 +984,4 @@ def start_worker(app):
             return
         _worker_started = True
 
-    thread = threading.Thread(target=_run, args=(app,), daemon=True, name="discord-bot")
-    thread.start()
+    start_worker_thread(app, _run, "discord-bot")

@@ -20,7 +20,7 @@ from app.services.registry.factory import get_registry_provider
 from app.services.telegram.helpers import notify_build_finished, notify_build_started
 from app.utils.crypto import decrypt
 from app.utils.error_logger import log_error
-from app.utils.runtime import is_werkzeug_reloader_parent
+from app.utils.runtime import is_werkzeug_reloader_parent, start_worker_thread
 from app.utils.system_config import get_system_config
 
 POLL_INTERVAL_SECONDS = 2
@@ -714,10 +714,6 @@ def start_worker(app):
             return
         _worker_started = True
 
-    thread = threading.Thread(target=_poll_loop, args=(app,), daemon=True, name="image-builder-worker")
-    thread.start()
+    start_worker_thread(app, _poll_loop, "image-builder-worker")
 
-    heartbeat_thread = threading.Thread(
-        target=_heartbeat_loop, args=(app,), daemon=True, name="image-builder-heartbeat"
-    )
-    heartbeat_thread.start()
+    start_worker_thread(app, _heartbeat_loop, "image-builder-heartbeat")

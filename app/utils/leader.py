@@ -21,6 +21,14 @@ def become_leader(app, key):
     so it survives the commit; if this process dies, Postgres releases it
     and the next process waiting here takes over.
     """
+    # A worker loop that crashed and restarts comes back here: let go of its
+    # previous connection, or it would wait forever for its own lock.
+    previous = _held.pop(key, None)
+    if previous is not None:
+        try:
+            previous.close()  # type: ignore[attr-defined]  # raw DBAPI connection
+        except Exception:  # already broken, so Postgres has released the lock
+            pass
     with app.app_context():
         raw_conn = db.engine.raw_connection()
         raw_conn.detach()

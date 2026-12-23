@@ -35,7 +35,7 @@ from app.services.discord.helpers import notify_run_finished as discord_notify_r
 from app.services.telegram.helpers import notify_awaiting_review, notify_run_finished
 from app.services.workflow.resolver import resolve_step_builders, resolve_step_manifests
 from app.utils.error_logger import log_error
-from app.utils.runtime import is_werkzeug_reloader_parent
+from app.utils.runtime import is_werkzeug_reloader_parent, start_worker_thread
 
 POLL_INTERVAL_SECONDS = 2
 
@@ -513,5 +513,4 @@ def start_worker(app):
             return
         _worker_started = True
 
-    thread = threading.Thread(target=_poll_loop, args=(app,), daemon=True, name="workflow-orchestrator")
-    thread.start()
+    start_worker_thread(app, _poll_loop, "workflow-orchestrator")
