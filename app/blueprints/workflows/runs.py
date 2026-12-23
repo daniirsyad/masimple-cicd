@@ -17,21 +17,11 @@ from app.models import (
 from app.services.deployment.resolver import UnresolvedPlaceholderError, resolve_manifest, split_image_ref
 from app.services.workflow.resolver import resolve_step_manifests
 from app.services.workflow.worker import ACTIVE_RUN_STATUSES, retry_step
+from app.utils.timezone import took
 
 STEP_NAMES = {"build": "Build", "deploy": "Deploy", "check": "Check pods"}
 DOING = {"build": "Building", "deploy": "Deploying", "check": "Waiting for pods"}
 DONE = {"build": "Built", "deploy": "Deployed", "check": "All pods are ready"}
-
-
-def took(start, end):
-    """"7 min 58 s" between two times, or "" when either is missing."""
-    if start is None or end is None:
-        return ""
-    minutes, seconds = divmod(max(0, int((end - start).total_seconds())), 60)
-    hours, minutes = divmod(minutes, 60)
-    if hours:
-        return f"{hours} h {minutes} min"
-    return f"{minutes} min {seconds} s" if minutes else f"{seconds} s"
 
 
 def _items(step_runs):

@@ -51,3 +51,13 @@ def time_ago(dt, now=None):
         return f"{days} days ago"
     return format_local(dt, "%Y-%m-%d")
 
+
+def took(start, end):
+    """"7 min 58 s" between two times, or "" when either is missing."""
+    if start is None or end is None:
+        return ""
+    minutes, seconds = divmod(max(0, int((end - start).total_seconds())), 60)
+    hours, minutes = divmod(minutes, 60)
+    if hours:
+        return f"{hours} h {minutes} min"
+    return f"{minutes} min {seconds} s" if minutes else f"{seconds} s"

@@ -81,6 +81,8 @@ def test_setup_check_fails_cleanly_without_alembic_table(app):
 LIST_PAGES = [
     "/",
     "/images/",
+    "/releases/",
+    "/deployment-runs/",
     "/builders/",
     "/deployment-manifests/",
     "/helm-charts/",
@@ -91,7 +93,7 @@ LIST_PAGES = [
 ]
 
 PAGE_CODES = (
-    "image.view", "builder.view", "builder.manage", "builder.build", "deployment_manifest.view",
+    "image.view", "deployment_run.view", "deployment.update", "builder.view", "builder.manage", "builder.build", "deployment_manifest.view",
     "deployment_manifest.manage", "deployment.deploy", "documentation.edit", "permission.view",
     "permission.edit", "permission.delete", "menu.view", "menu.edit", "logs.view",
     "workflow.view", "workflow.run", "workflow.manage",
@@ -154,6 +156,15 @@ def _add_rows(app, entities, count):
                 DeploymentManifestVersionBinding(manifest_id=manifest.id, placeholder_key="default", builder_id=builder.id)
             )
 
+            if entities.get("deployed"):
+                run = DeploymentRun(action="deploy", status="success")
+                db.session.add(run)
+                db.session.flush()
+                db.session.add(DeploymentExecution(
+                    run_id=run.id, manifest_id=manifest.id, server_id=entities["server_id"], status="success",
+                    resolved_version_string=f"default=u/app:DEV.0.0.{n}",
+                ))
+
             chart = HelmChartUpload(chart_name="web", chart_version=f"1.0.{n}", filename="web.tgz",
                                     sha256=f"{n:064d}", size_bytes=3, data=b"tgz")
             db.session.add(DeploymentManifest(
@@ -197,6 +208,7 @@ def test_list_page_queries_do_not_grow_with_rows(app, perm_client, list_entities
 
     monkeypatch.setattr("app.blueprints.builders.routes.provider_for_git_source", lambda source: FakeGit())
     client = perm_client(*PAGE_CODES)
+    list_entities["deployed"] = path in ("/releases/", "/deployment-runs/")
     _add_rows(app, list_entities, 1)
     few = client.get(path)
     assert few.status_code == 200

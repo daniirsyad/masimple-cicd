@@ -1,136 +1,93 @@
-{% extends "base.html" %} {% block title %}Deployment Runs -
-MASIMPLE CICD{% endblock %} {% block content %}
-<div class="flex flex-wrap items-center justify-between gap-2">
-  <h1 class="text-2xl font-bold">Deployment Runs</h1>
-  <div class="flex items-center gap-2">
-    <label class="label text-sm" for="auto-refresh-select">Auto-refresh</label>
-    <select id="auto-refresh-select" class="select select-sm">
-      <option value="0">Off</option>
-      <option value="5000">Every 5s</option>
-      <option value="10000">Every 10s</option>
-      <option value="30000">Every 30s</option>
-      <option value="60000">Every 60s</option>
+{% extends "base.html" %}
+{% from "partials/_macros.html" import live_line %}
+{% block title %}Deployment runs - MASIMPLE CICD{% endblock %}
+
+{% macro run_icon(run, failed) %}
+{% if run.status in ("queued", "running") %}<span class="loading loading-spinner loading-xs mt-1" aria-hidden="true"></span>
+{% else %}<svg class="mt-1 h-4 w-4 {{ 'text-error' if failed else 'text-success' if run.action in ('deploy', 'detect') else '' }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+{% if failed %}<path d="M18 6 6 18M6 6l12 12" />
+{% elif run.action == "stop" %}<rect x="6" y="6" width="12" height="12" rx="2" />
+{% elif run.action == "restart" %}<path d="M4 12a8 8 0 1 1 2.5 5.8M4 19v-5h5" />
+{% else %}<path d="m5 12 5 5L20 7" />{% endif %}</svg>{% endif %}
+{% endmacro %}
+
+{% block content %}
+<div class="max-w-6xl">
+  <h1 class="font-display text-3xl font-bold tracking-tight">Deployment runs</h1>
+  {{ live_line(live, url_for("deployment_runs.status")) }}
+
+  <form method="get" class="mt-5 flex flex-wrap items-center gap-2.5" data-filters>
+    {% if filters.manifest_id %}<input type="hidden" name="manifest_id" value="{{ filters.manifest_id }}" />{% endif %}
+    <input type="search" name="q" value="{{ filters.q }}" class="input input-sm w-full sm:w-80" placeholder="Search by app, version or person" aria-label="Search runs" autocomplete="off" />
+    <div class="history-seg" role="group" aria-label="Result">
+      <label><input type="radio" name="status" value="" {{ 'checked' if filters.status != 'failed' else '' }} />All</label>
+      <label><input type="radio" name="status" value="failed" {{ 'checked' if filters.status == 'failed' else '' }} />Failed</label>
+    </div>
+    <select name="server_id" class="select select-sm w-auto" aria-label="Server">
+      <option value="">Any server</option>
+      {% for server in servers %}
+      <option value="{{ server.id }}" {{ 'selected' if filters.server_id == server.id|string else '' }}>{{ server.name }}</option>
+      {% endfor %}
     </select>
-  </div>
-</div>
+    <select name="when" class="select select-sm w-auto" aria-label="When">
+      {% for value, label in when_choices %}
+      <option value="{{ value }}" {{ 'selected' if (filters.when or '') == value else '' }}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <span class="flex flex-wrap items-center gap-2" data-dates {{ '' if filters.when == 'dates' else 'hidden' }}>
+      <input type="date" name="date_from" value="{{ filters.date_from }}" class="input input-sm w-auto" aria-label="From" />
+      to
+      <input type="date" name="date_to" value="{{ filters.date_to }}" class="input input-sm w-auto" aria-label="To" />
+    </span>
+    {% if filters %}<a href="{{ url_for('deployment_runs.index') }}" class="link link-primary text-sm">Clear the filters</a>{% endif %}
+  </form>
 
-<div class="card mt-4 bg-base-100 shadow-xs">
-  <div class="card-body p-4">
-    <h2 class="card-title text-base">Deploy Status</h2>
-    <div id="deployment-runs-status-content" class="mt-2">
-      <span class="text-sm text-base-content/60">Loading...</span>
-    </div>
-  </div>
-</div>
-
-{% set has_filters = selected_status or selected_manifest_id or selected_server_id or date_from or date_to %}
-<div class="card mt-4 bg-base-100 shadow-xs">
-  <div class="card-body p-4">
-    <h2 class="card-title text-base">
-      Filters
-      {% if has_filters %}<span class="badge badge-primary badge-sm">Active</span>{% endif %}
-    </h2>
-    <form method="get" class="mt-2 flex flex-wrap items-end gap-3">
-      <div>
-        <label class="label text-sm">Status</label>
-        <select name="status" class="select select-sm">
-          <option value="">All</option>
-          {% for choice in status_choices %}
-          <option value="{{ choice }}" {{ 'selected' if selected_status == choice else '' }}>{{ choice }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div>
-        <label class="label text-sm">Manifest</label>
-        <select name="manifest_id" class="select select-sm">
-          <option value="">All</option>
-          {% for manifest in manifests %}
-          <option value="{{ manifest.id }}" {{ 'selected' if selected_manifest_id == manifest.id|string else '' }}>
-            {{ manifest.name }}
-          </option>
-          {% endfor %}
-        </select>
-      </div>
-      <div>
-        <label class="label text-sm">Server</label>
-        <select name="server_id" class="select select-sm">
-          <option value="">All</option>
-          {% for server in servers %}
-          <option value="{{ server.id }}" {{ 'selected' if selected_server_id == server.id|string else '' }}>
-            {{ server.name }}
-          </option>
-          {% endfor %}
-        </select>
-      </div>
-      <div>
-        <label class="label text-sm">From</label>
-        <input type="date" name="date_from" value="{{ date_from }}" class="input input-sm" />
-      </div>
-      <div>
-        <label class="label text-sm">To</label>
-        <input type="date" name="date_to" value="{{ date_to }}" class="input input-sm" />
-      </div>
-      <button type="submit" class="btn btn-primary btn-sm">Filter</button>
-      <a href="{{ url_for('deployment_runs.index') }}" class="btn btn-ghost btn-sm">Reset</a>
-    </form>
-  </div>
-</div>
-
-<div class="mt-4 flex flex-col gap-4">
-  {% for run in runs %} {% set progress = progress_by_run.get(run.id) %}
-  <div class="card bg-base-100 shadow-xs">
-    <div class="card-body p-4">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-2">
-          <a href="{{ url_for('deployment_runs.detail', run_id=run.id) }}" class="link link-primary text-sm font-semibold">
-            {{ run_names.get(run.id, "Standalone deploy") }}
-          </a>
-          {% if run.status in ('running', 'queued') %}
-          <span class="loading loading-spinner loading-xs text-warning"></span>
-          {% endif %}
-          <span
-            class="badge badge-sm {{
-              'badge-success' if run.status == 'success'
-              else 'badge-error' if run.status in ('failed', 'partial_failure')
-              else 'badge-warning' if run.status in ('running', 'queued')
-              else 'badge-ghost'
-            }}"
-          >
-            {{ run.status|status_word }}
-          </span>
-          {% if run.action in DEPLOY_ACTION_WORDS %}<span class="badge badge-outline badge-sm" title="{{ 'Found already running; marked as deployed without changing the server' if run.action == 'detect' else '' }}">{{ DEPLOY_ACTION_WORDS[run.action] }}</span>{% endif %}
-          {% if progress %}
-          <span class="text-xs text-base-content/60">{{ progress.finished }} of {{ progress.total }} done</span>
-          {% endif %}
+  {% for day, items in days %}
+  <section class="mt-7">
+    <h2 class="font-display text-lg font-semibold">{{ day }}</h2>
+    {% for item in items %}
+    {% set run = item.run %}
+    <article class="history-run">
+      <time class="history-when" title="{{ run.created_at|localtime }}">{{ run.created_at|localtime("%H:%M") }}</time>
+      <span class="history-icon">{{ run_icon(run, item.failed) }}</span>
+      <div class="min-w-0">
+        <a class="history-link" href="{{ url_for('deployment_runs.detail', run_id=run.id) }}"
+          ><span class="{{ 'font-semibold text-error' if item.failed else '' }}">{{ item.verb }}</span> <b>{{ item.name }}</b> {{ item.version }} {{ item.place }}</a
+        >
+        {% if item.parts %}<p class="text-sm text-base-content/70">{{ item.parts|join(", ") }}</p>{% endif %}
+        {% for reason in item.reasons %}
+        <div class="mt-2 rounded-lg bg-error/10 px-3.5 py-2.5 text-sm wrap-anywhere">
+          <p>{% if reason.where %}<b>{{ reason.where }}:</b> {% endif %}{{ reason.why }}</p>
+          {% if reason.before %}<p class="mt-1">The last version that deployed there is {{ reason.before }}.</p>{% endif %}
         </div>
-        <div class="text-xs text-base-content/60">
-          {{ run.triggerer.username if run.triggerer else "—" }} ·
-          {{ run.created_at | localtime("%Y-%m-%d %H:%M") }}
-        </div>
+        {% endfor %}
+        {% if item.repeats %}
+        <details class="text-sm" data-keep-open="repeats-{{ run.id }}">
+          <summary class="w-fit cursor-pointer text-base-content/70">{{ item.repeats|length + 1 }} times in a row</summary>
+          <p class="mt-1 flex flex-wrap gap-x-4">
+            Also at {% for earlier in item.repeats %}<a class="link link-primary" href="{{ url_for('deployment_runs.detail', run_id=earlier.id) }}">{{ earlier.created_at|localtime("%H:%M") }}</a>{% endfor %}
+          </p>
+        </details>
+        {% endif %}
       </div>
-    </div>
-  </div>
+      <span class="history-who">{{ [item.by, item.took]|select|join(", ") }}</span>
+    </article>
+    {% endfor %}
+  </section>
   {% else %}
-  <div class="card bg-base-100 shadow-xs">
-    <div class="card-body p-4 text-sm text-base-content/60">No deployment runs found.</div>
-  </div>
+  <p class="mt-7 border-t border-base-300 py-6">
+    {% if filters %}No runs match. <a class="link link-primary" href="{{ url_for('deployment_runs.index') }}">Clear the filters</a>
+    {% else %}Nothing has been deployed yet.{% endif %}
+  </p>
   {% endfor %}
-</div>
 
-{% if pagination.pages > 1 %}
-<div class="join mt-4">
-  {% for page_num in pagination.iter_pages() %} {% if page_num %}
-  <a
-    href="{{ url_for('deployment_runs.index', page=page_num, status=selected_status, manifest_id=selected_manifest_id, server_id=selected_server_id, date_from=date_from, date_to=date_to) }}"
-    class="join-item btn btn-sm {{ 'btn-active' if page_num == pagination.page else '' }}"
-  >
-    {{ page_num }}
-  </a>
-  {% else %}
-  <span class="join-item btn btn-sm btn-disabled">…</span>
-  {% endif %} {% endfor %}
+  {% if pagination.pages > 1 %}
+  <nav class="mt-6 flex items-center gap-3" aria-label="Pages">
+    {% if pagination.has_prev %}<a class="btn btn-sm" href="{{ url_for('deployment_runs.index', page=pagination.prev_num, **filters) }}">Newer</a>{% endif %}
+    <span class="text-sm text-base-content/70">Page {{ pagination.page }} of {{ pagination.pages }}</span>
+    {% if pagination.has_next %}<a class="btn btn-sm" href="{{ url_for('deployment_runs.index', page=pagination.next_num, **filters) }}">Older</a>{% endif %}
+  </nav>
+  {% endif %}
 </div>
-{% endif %}
-
-<script src="{{ url_for('static', filename='js/deployment_runs.js') }}"></script>
+<script src="{{ url_for('static', filename='js/history-live.js') }}"></script>
 {% endblock %}

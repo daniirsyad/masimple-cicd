@@ -1,5 +1,5 @@
 """Seeds the default sidebar/navbar menu tree: Home, Management > Users/Roles/
-Menus/Permissions, Logging > Activity Logs, and Image Builder > Versions/Images/Builder.
+Menus/Permissions, Logging > Activity Logs, and Image Builder > Versions/Builders, Releases.
 
 Safe to re-run: existing menu items (matched by label + parent) are detected and left untouched.
 
@@ -40,8 +40,7 @@ _GIT_BRANCH_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" 
 _DATABASE_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><title>database</title><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M3 5V19A9 3 0 0 0 21 19V5"></path><path d="M3 12A9 3 0 0 0 21 12"></path></svg>'
 _TAG_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><title>tag</title><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"></path><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"></circle></svg>'
 _HAMMER_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><title>hammer</title><path d="m15 12-9.373 9.373a1 1 0 0 1-3.001-3L12 9"></path><path d="m18 15 4-4"></path><path d="m21.5 11.5-1.914-1.914A2 2 0 0 1 19 8.172v-.344a2 2 0 0 0-.586-1.414l-1.657-1.657A6 6 0 0 0 12.516 3H9l1.243 1.243A6 6 0 0 1 12 8.485V10l2 2h1.172a2 2 0 0 1 1.414.586L18.5 14.5"></path></svg>'
-_IMAGE_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><title>image</title><rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect><circle cx="9" cy="9" r="2"></circle><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"></path></svg>'
-_BOOK_OPEN_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><title>book-open</title><path d="M12 5v16"></path><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"></path></svg>'
+_MILESTONE_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><title>releases</title><path d="M12 2v5"></path><path d="M12 13v3"></path><circle cx="12" cy="10" r="3"></circle><circle cx="12" cy="19" r="3"></circle></svg>'
 _BOT_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><title>bot</title><path d="M12 8V4H8"></path><rect width="16" height="12" x="4" y="8" rx="2"></rect><path d="M2 14h2"></path><path d="M20 14h2"></path><path d="M15 13v2"></path><path d="M9 13v2"></path></svg>'
 _ROCKET_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><title>rocket</title><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"></path><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09"></path><path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z"></path><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05"></path></svg>'
 _SERVER_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><title>server</title><rect width="20" height="8" x="2" y="2" rx="2" ry="2"></rect><rect width="20" height="8" x="2" y="14" rx="2" ry="2"></rect><line x1="6" x2="6.01" y1="6" y2="6"></line><line x1="6" x2="6.01" y1="18" y2="18"></line></svg>'
@@ -100,8 +99,7 @@ _LABEL_ICONS = {
     "Versions": _TAG_ICON,
     "Dockerfiles": _FILE_TEXT_ICON,
     "Builders": _HAMMER_ICON,
-    "Images": _IMAGE_ICON,
-    "Documentation": _BOOK_OPEN_ICON,
+    "Releases": _MILESTONE_ICON,
     "AI Settings": _BOT_ICON,
     "Deployment": _ROCKET_ICON,
     "Deployment Servers": _SERVER_ICON,
@@ -140,7 +138,7 @@ def run():
         management = get_or_create(
             "Management",
             url=None,
-            order=5,
+            order=6,
             icon=_BRIEFCASE_ICON,
             show_in_navbar=False,
             show_in_sidebar=True,
@@ -194,7 +192,7 @@ def run():
         logging_group = get_or_create(
             "Logging",
             url=None,
-            order=4,
+            order=5,
             icon=_CLIPBOARD_LIST_ICON,
             show_in_navbar=False,
             show_in_sidebar=True,
@@ -223,7 +221,7 @@ def run():
         image_builder = get_or_create(
             "Image Builder",
             url=None,
-            order=2,
+            order=3,
             icon=_PACKAGE_ICON,
             show_in_navbar=False,
             show_in_sidebar=True,
@@ -282,26 +280,8 @@ def run():
             show_in_navbar=False,
             show_in_sidebar=True,
         )
-        get_or_create(
-            "Images",
-            parent_id=image_builder.id,
-            url="/images",
-            permission_code="image.view",
-            order=5,
-            icon=_IMAGE_ICON,
-            show_in_navbar=False,
-            show_in_sidebar=True,
-        )
-        get_or_create(
-            "Documentation",
-            parent_id=image_builder.id,
-            url="/documentation",
-            permission_code="documentation.edit",
-            order=6,
-            icon=_BOOK_OPEN_ICON,
-            show_in_navbar=False,
-            show_in_sidebar=True,
-        )
+        # No Images or Documentation rows: Releases replaced both lists, and
+        # links to them (migration 766b58aec7d0 removes the rows from existing installs).
         # AI Settings is the AI tab of System Configuration now (no menu row
         # of its own; migration 7c1f0e9b2d34 removes it from existing installs).
 
@@ -313,7 +293,7 @@ def run():
         deployment = get_or_create(
             "Deployment",
             url=None,
-            order=3,
+            order=4,
             icon=_ROCKET_ICON,
             show_in_navbar=False,
             show_in_sidebar=True,
@@ -379,10 +359,20 @@ def run():
             show_in_sidebar=True,
         )
 
+        get_or_create(
+            "Releases",
+            url="/releases",
+            permission_code="image.view",
+            order=2,
+            icon=_MILESTONE_ICON,
+            show_in_navbar=False,
+            show_in_sidebar=True,
+        )
+
         system_group = get_or_create(
             "System",
             url=None,
-            order=6,
+            order=7,
             icon=_SETTINGS_ICON,
             show_in_navbar=False,
             show_in_sidebar=True,

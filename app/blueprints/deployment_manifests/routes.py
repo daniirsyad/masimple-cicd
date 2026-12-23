@@ -118,9 +118,14 @@ def _builder_successful_builds():
         .filter(ImageBuild.builder_id.isnot(None), ImageBuild.status == "success")
         .subquery()
     )
+    # A manifest can be kept on an older build than those (Releases, "Go back
+    # to"): it must stay a choice, or saving that manifest's form drops it.
+    pinned = db.session.query(DeploymentManifestVersionBinding.pinned_image_build_id).filter(
+        DeploymentManifestVersionBinding.pinned_image_build_id.isnot(None)
+    )
     builds = (
         ImageBuild.query.join(ranked, ranked.c.id == ImageBuild.id)
-        .filter(ranked.c.position <= BUILDER_SUCCESSFUL_BUILDS_LIMIT)
+        .filter(db.or_(ranked.c.position <= BUILDER_SUCCESSFUL_BUILDS_LIMIT, ImageBuild.id.in_(pinned)))
         .order_by(ImageBuild.builder_id, ranked.c.position)
     )
     for build in builds:
@@ -430,7 +435,7 @@ def _manifest_update_availability(manifests, manifest_live_servers):
     return result
 
 
-def _enforce_trigger_access(manifests):
+def enforce_trigger_access(manifests):
     """Abort 403 if the current user can't act on every selected manifest —
     both the manifest's own allowed_users gate and each of its target
     servers' allowed_roles gate must pass. Two separate checks with
@@ -914,16 +919,18 @@ def preview():
     return jsonify({"previews": previews})
 
 
-def _trigger_deploy_action(manifests, activity_action, verb, no_manifest_message):
+def trigger_deploy(manifests, activity_action, verb, no_manifest_message, back=None):
     """Shared body for deploy() and update() — an update IS a deploy, just
     surfaced under a different button/permission for the case where a
     manifest is already live everywhere and a newer version showed up
     since (see worker.get_available_update). Both re-resolve fresh, so
-    there's no behavioral difference at the enqueue level.
+    there's no behavioral difference at the enqueue level. `back`: where to
+    go afterwards, if not the Manifests page (Releases uses this too).
     """
+    back = back or url_for("deployment_manifests.index")
     if not manifests:
         flash(no_manifest_message, "error")
-        return redirect(url_for("deployment_manifests.index"))
+        return redirect(back)
 
     # Deploying/updating an archived manifest is refused — but restart()/
     # stop() (the *teardown*-style actions, _trigger_teardown_style_action)
@@ -933,14 +940,14 @@ def _trigger_deploy_action(manifests, activity_action, verb, no_manifest_message
     disabled = [manifest.name for manifest in manifests if not manifest.is_active]
     if disabled:
         flash(f"Cannot {verb}: archived manifest(s): {', '.join(disabled)}.", "error")
-        return redirect(url_for("deployment_manifests.index"))
+        return redirect(back)
 
     servers = {server for manifest in manifests for server in manifest.target_servers}
     if not servers:
         flash("None of the selected Manifests have any target servers configured.", "error")
-        return redirect(url_for("deployment_manifests.index"))
+        return redirect(back)
 
-    _enforce_trigger_access(manifests)
+    enforce_trigger_access(manifests)
 
     manifests, group_name = _ordered_by_group(manifests, reverse=False)
 
@@ -963,13 +970,13 @@ def _trigger_deploy_action(manifests, activity_action, verb, no_manifest_message
         ),
         "success",
     )
-    return redirect(url_for("deployment_manifests.index"))
+    return redirect(back)
 
 
 @deployment_manifests_bp.route("/deploy", methods=["POST"])
 @permission_required("deployment.deploy")
 def deploy():
-    return _trigger_deploy_action(
+    return trigger_deploy(
         _load_manifests_from_form(), "TRIGGER_DEPLOYMENT_RUN", "deployment", "Select at least one Manifest to deploy."
     )
 
@@ -977,7 +984,7 @@ def deploy():
 @deployment_manifests_bp.route("/update", methods=["POST"])
 @permission_required("deployment.update")
 def update():
-    return _trigger_deploy_action(
+    return trigger_deploy(
         _load_manifests_from_form(), "TRIGGER_DEPLOYMENT_UPDATE", "update", "Select at least one Manifest to update."
     )
 
@@ -1011,7 +1018,7 @@ def _trigger_teardown_style_action(
         flash(no_manifest_message, "error")
         return redirect(url_for("deployment_manifests.index"))
 
-    _enforce_trigger_access(manifests)
+    enforce_trigger_access(manifests)
 
     manifests, group_name = _ordered_by_group(manifests, reverse=True)
 
@@ -1087,7 +1094,7 @@ def detect_preview():
     """Read-only: for each selected manifest and each of its target servers,
     whether the app is already running there and on which versions."""
     manifests = _load_manifests_from_form()
-    _enforce_trigger_access(manifests)
+    enforce_trigger_access(manifests)
     results = [
         {
             "manifest_id": str(manifest.id),
@@ -1111,7 +1118,7 @@ def start_pod_check():
     allowed = {str(seconds): seconds for seconds, _label in POD_CHECK_WAIT_CHOICES}
     if wait_seconds not in allowed:
         return jsonify({"ok": False, "error": "Pick how long to wait from the list."}), 400
-    _enforce_trigger_access(manifests)
+    enforce_trigger_access(manifests)
     check = enqueue_pod_check(manifests, current_user.id, wait_seconds=allowed[wait_seconds])
     log_activity(
         action="CHECK_PODS",
@@ -1174,7 +1181,7 @@ def detect():
     if not pairs:
         flash("Tick at least one server to mark as deployed.", "error")
         return redirect(url_for("deployment_manifests.index"))
-    _enforce_trigger_access(list({manifest for manifest, _server in pairs}))
+    enforce_trigger_access(list({manifest for manifest, _server in pairs}))
 
     run, marked, skipped = mark_detected(pairs, current_user)
     if run is not None:

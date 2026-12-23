@@ -19,7 +19,7 @@ from app.services.build.versioning import BUMP_TYPES
 PODS_NOT_CHECKED_NOTE = "It was applied; its pods weren't checked (use Check pods)."
 
 # Shared spec for the four Deployment Manifest trigger actions — mirrors
-# deployment_manifests.routes._trigger_deploy_action /
+# deployment_manifests.routes.trigger_deploy /
 # _trigger_teardown_style_action, just table-driven instead of near-
 # identical route functions. "teardown": True means "only act on
 # (manifest, server) pairs that are actually currently deployed, don't
@@ -58,7 +58,7 @@ def _target_manifests(active_only):
 
 def _accessible_with_servers(manifests, user):
     """Manifests this user can act on and that actually have somewhere to
-    act on — same two checks _enforce_trigger_access
+    act on — same two checks enforce_trigger_access
     (deployment_manifests.routes) makes at trigger time, applied here up
     front so a /deploy-style list doesn't even offer a choice that would
     just 403 or "no target servers" on tap.

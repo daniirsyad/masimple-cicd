@@ -27,6 +27,24 @@ def split_image_ref(image_ref):
     return head, tag
 
 
+def version_parts(version_string):
+    """{placeholder key: image reference} from a DeploymentExecution's
+    resolved_version_string ("key=ref; key=ref"). The Helm chart is in there
+    too, under HELM_CHART_VERSION_KEY."""
+    parts = (part.partition("=") for part in (version_string or "").split("; "))
+    return {key: value for key, sep, value in parts if sep}
+
+
+def short_version(image_ref):
+    """What people call a build: "2.4.11" from "org/app:DEV.2.4.11.261127091502".
+    Without a number like that: the tag, or the text itself."""
+    if not image_ref:
+        return None
+    tag = split_image_ref(image_ref)[1] or image_ref
+    match = re.search(r"\d+\.\d+\.\d+", tag)
+    return match.group(0) if match else tag.rstrip(")")
+
+
 def placeholder_value(kind, image_ref):
     """What a placeholder of this kind becomes for a build's image reference."""
     return split_image_ref(image_ref)[1] if kind == "TAG" else image_ref

@@ -234,6 +234,7 @@ def create_app(config_name=None):
     from app.blueprints.menus import menus_bp
     from app.blueprints.permissions import permissions_bp
     from app.blueprints.registries import registries_bp
+    from app.blueprints.releases import releases_bp
     from app.blueprints.roles import roles_bp
     from app.blueprints.setup import setup_bp
     from app.blueprints.system_config import system_config_bp
@@ -265,6 +266,7 @@ def create_app(config_name=None):
     app.register_blueprint(dockerfiles_bp, url_prefix="/dockerfiles")
     app.register_blueprint(builders_bp, url_prefix="/builders")
     app.register_blueprint(images_bp, url_prefix="/images")
+    app.register_blueprint(releases_bp, url_prefix="/releases")
     app.register_blueprint(documentation_bp, url_prefix="/documentation")
     app.register_blueprint(system_config_bp, url_prefix="/config")
     app.register_blueprint(deployment_servers_bp, url_prefix="/deployment-servers")

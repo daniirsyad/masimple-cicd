@@ -1,0 +1,48 @@
+{# The confirm dialog's body (releases/index.html), loaded by htmx. #}
+{% macro rows(changes) %}
+<ul class="mt-1">
+  {% for label, server, from, to in changes %}
+  <li>{{ label }} on {{ server }}: {{ from ~ " to " if from else "" }}<b>{{ to }}</b></li>
+  {% endfor %}
+</ul>
+{% endmacro %}
+{% if error is defined %}
+<h2 class="font-display text-xl font-semibold" id="move-title">This can't be deployed yet</h2>
+<p class="mt-2 wrap-anywhere">{{ error }}</p>
+<div class="modal-action"><button type="button" class="btn btn-sm" onclick="this.closest('dialog').close()">Close</button></div>
+{% else %}
+{% set where = move.servers|join(" and ") %}
+{% set versions = move.changes|map(attribute=3)|unique|list %}
+{% set to = batch.short_version if batch else versions[0] if versions|length == 1 else "the newest" %}
+<h2 class="font-display text-xl font-semibold wrap-anywhere" id="move-title">
+  {{ "Go back to" if move.going_back else "Update" }} {{ to ~ " on " ~ where if move.going_back else where ~ " to " ~ to }}?
+</h2>
+<div class="mt-2 flex flex-col gap-3 text-sm wrap-anywhere">
+  {% if move.changes %}{{ rows(move.changes) }}{% else %}<p>{{ version.name }} is already on that version there. This deploys it again.</p>{% endif %}
+  {% if move.starts_on %}
+  <p class="rounded-lg bg-warning/15 px-3 py-2">Not running now, and will be started: {{ move.starts_on|join(", ") }}.</p>
+  {% endif %}
+  {% if move.others %}
+  <div class="rounded-lg bg-warning/15 px-3 py-2">These change too, because the same manifest deploys them:{{ rows(move.others) }}</div>
+  {% endif %}
+  {% if move.pins.values()|select|list %}
+  <p>It stays on this version, whatever is built later, until you choose "Follow the newest".</p>
+  {% endif %}
+  {% if move.commits %}
+  <div>
+    <p class="font-semibold">{{ move.commits|length }} commit{{ '' if move.commits|length == 1 else 's' }} {{ 'will come off' if move.going_back else 'will go live' }}</p>
+    <ul class="mt-1 max-h-56 overflow-y-auto">
+      {% for commit in move.commits %}<li class="py-0.5">{{ (commit.message or commit.sha).split("\n")[0] }}</li>{% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+</div>
+<form method="POST" action="{{ url_for('releases.move') }}" class="modal-action">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+  <input type="hidden" name="app" value="{{ version.id }}" />
+  {% if batch %}<input type="hidden" name="batch" value="{{ batch.id }}" />{% endif %}
+  {% for manifest in manifests %}<input type="hidden" name="manifest_ids" value="{{ manifest.id }}" />{% endfor %}
+  <button type="button" class="btn btn-ghost btn-sm" onclick="this.closest('dialog').close()">Cancel</button>
+  <button type="submit" class="btn btn-primary btn-sm">{{ "Go back to" if move.going_back else "Update to" }} {{ to }}</button>
+</form>
+{% endif %}

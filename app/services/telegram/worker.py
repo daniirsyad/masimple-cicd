@@ -502,7 +502,7 @@ def _handle_manifest_action_callback(notifier, callback_query_id, chat_id, user,
     """Shared body for the deploy/update/stop/restart callbacks, both the
     single-manifest (`payload` a manifest UUID) and whole-group (`payload` a
     _group_hash) shapes — re-runs the same checks
-    deployment_manifests.routes._trigger_deploy_action /
+    deployment_manifests.routes.trigger_deploy /
     _trigger_teardown_style_action make server-side (permission,
     is_active for deploy/update only, manifest + target-server
     accessibility), since a stale button (a manifest disabled/deleted, or

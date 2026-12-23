@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% from "partials/_macros.html" import live_line %}
+{% block title %}Releases - MASIMPLE CICD{% endblock %}
+
+{% macro move_url(manifests, batch=None) -%}
+{{ url_for("releases.confirm_move", app=version.id, manifest_ids=manifests|map(attribute="id")|list, batch=batch.id if batch else None) }}
+{%- endmacro %}
+
+{# The servers on one release, and what can be done about them. #}
+{% macro flag_group(group) %}
+{% for server in group.servers %}
+<div class="rel-flag {{ 'rel-missing' if server.missing else '' }}" data-flag="{{ server.name }}{{ server.only|join }}">
+  {% if group.busy %}<span class="loading loading-spinner loading-xs" aria-hidden="true"></span>{% else %}<i aria-hidden="true"></i>{% endif %}
+  <span class="truncate" title="{{ server.name }}">{{ server.name }}</span>
+</div>
+{% if server.only %}<p class="rel-note">{{ server.only|join(" and ") }} only</p>{% endif %}
+{% if server.missing %}<p class="rel-note text-error">Not found on the cluster</p>{% endif %}
+{% endfor %}
+{% if group.busy %}<p class="rel-note">Deploying...</p>
+{% else %}
+{% if group.kept %}<p class="rel-note">Kept on {{ group.kept }}</p>
+{% elif group.target and group.behind %}<p class="rel-note">{{ group.behind }} version{{ '' if group.behind == 1 else 's' }} behind</p>{% endif %}
+{% if group.target and group.may_move and current_user.has_permission("deployment.update") %}
+<button type="button" class="btn btn-primary btn-sm" data-move hx-get="{{ move_url(group.manifests) }}" hx-target="[data-move-body]">
+  {{ "Go back to" if group.older else "Update to" }} {{ group.target_version }}
+</button>
+{% if group.also %}<p class="rel-note">Also on {{ group.also|join(" and ") }}</p>{% endif %}
+{% endif %}
+{% if group.kept and current_user.has_permission("deployment_manifest.manage") %}
+<form method="POST" action="{{ url_for('releases.follow_newest') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+  <input type="hidden" name="app" value="{{ version.id }}" />
+  {% for manifest in group.manifests %}<input type="hidden" name="manifest_ids" value="{{ manifest.id }}" />{% endfor %}
+  <button type="submit" class="btn btn-outline btn-sm">Follow the newest</button>
+</form>
+{% endif %}
+{% endif %}
+{% endmacro %}
+
+{% block content %}
+{% set can_document = current_user.has_permission("documentation.edit") %}
+<div class="max-w-6xl">
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div class="min-w-0">
+      <h1 class="font-display text-3xl font-bold tracking-tight">Releases</h1>
+      {{ live_line(live, url_for("releases.status")) }}
+    </div>
+    {% if current_user.has_permission("builder.view") and current_user.has_permission("builder.build") %}
+    <a class="btn btn-primary" href="{{ url_for('builders.index') }}">Build an image</a>
+    {% endif %}
+  </div>
+
+  {% if not version %}
+  <p class="mt-8 border-t border-base-300 py-6">Nothing has been built yet. The first build will show here.</p>
+  {% else %}
+  <nav class="rel-apps" aria-label="Apps">
+    {% for app in apps %}
+    <a href="{{ url_for('releases.index', app=app.id) }}" {{ 'aria-current=page' if app.id == version.id else '' }}>{{ app.name }}</a>
+    {% endfor %}
+  </nav>
+
+  <div class="rel-line">
+    {% for batch in going %}
+    <section class="rel rel-ahead">
+      <div class="rel-flags"></div>
+      <div class="rel-wire" aria-hidden="true"><i></i></div>
+      <div class="rel-body">
+        <p class="rel-head"><span class="loading loading-spinner loading-xs self-center" aria-hidden="true"></span><span class="font-semibold">{{ "Building" if batch.status == "running" else "Waiting to build" }} {{ batch.short_version or "" }}</span></p>
+        <p class="rel-facts">Asked for {{ batch.created_at|timeago }}{{ " by " ~ batch.requester.username if batch.requester else "" }}</p>
+      </div>
+    </section>
+    {% endfor %}
+    {% if failure %}
+    <section class="rel rel-ahead rel-bad">
+      <div class="rel-flags"></div>
+      <div class="rel-wire" aria-hidden="true"><i></i></div>
+      <div class="rel-body">
+        <p class="rel-head"><span class="font-semibold text-error">The last {{ failure.count ~ " builds" if failure.count > 1 else "build" }} failed</span><span class="rel-facts" title="{{ failure.when|localtime }}">{{ failure.when|timeago }}</span></p>
+        {% if failure.image %}
+        <p class="rel-say">{{ failure.image.builder_label }}: {{ failure.why }}</p>
+        <a class="link link-primary text-sm" href="{{ url_for('releases.build_log', image_id=failure.image.id) }}" target="_blank" hx-boost="false">See the log</a>
+        {% endif %}
+      </div>
+    </section>
+    {% endif %}
+
+    {% for entry in entries %}
+    {% if entry.gap %}
+    <section class="rel rel-gap">
+      <div class="rel-flags"></div>
+      <div class="rel-wire" aria-hidden="true"></div>
+      <p class="rel-body rel-facts">{{ entry.gap }} version{{ '' if entry.gap == 1 else 's' }} in between</p>
+    </section>
+    {% else %}
+    {% set batch = entry.batch %}
+    {% set doc = entry.doc %}
+    {% set title = doc.objects|map(attribute="name")|sort|join(", ") if doc else "" %}
+    <section class="rel {{ 'rel-ahead' if entry.ahead else '' }} {{ 'rel-here' if entry.flags else '' }}">
+      <div class="rel-flags">{% for group in entry.flags %}{{ flag_group(group) }}{% endfor %}</div>
+      <div class="rel-wire" aria-hidden="true"><i></i></div>
+      <details class="rel-body" data-keep-open="{{ batch.id }}">
+        <summary>
+          <h2 class="rel-head">
+            <b title="{{ batch.full_version_string or '' }}">{{ batch.short_version or "No number" }}</b>
+            <span>{% if title %}{{ title }}{% elif doc and not doc.is_complete %}<span class="text-warning">No release notes yet</span>{% endif %}</span>
+            <svg class="rel-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          </h2>
+          {% if batch.status == "partial_failure" %}
+          <p class="text-sm text-error">{{ entry.images|rejectattr("status", "equalto", "success")|map(attribute="builder_label")|join(", ") }} didn't build</p>
+          {% endif %}
+          {% if doc and doc.description %}<p class="rel-say rel-short">{{ doc.description }}</p>{% endif %}
+          <p class="rel-facts" title="{{ batch.created_at|localtime }}">
+            {%- if entry.commits %}{{ entry.commits|length }} commit{{ '' if entry.commits|length == 1 else 's' }}, built{% else %}Built{% endif %}{{ " by " ~ batch.requester.username if batch.requester else "" }} {{ batch.created_at|timeago }}{% if entry.tries %}, after {{ entry.tries }} failed {{ "try" if entry.tries == 1 else "tries" }}{% endif -%}
+          </p>
+        </summary>
+        <div class="rel-more">
+          <div>
+            <h3>Images</h3>
+            <ul>
+              {% for image in entry.images %}
+              <li class="flex flex-wrap items-center gap-x-3">
+                {% if image.image_tag %}<code class="wrap-anywhere">{{ image.image_tag }}</code>
+                <button type="button" class="link link-primary" data-copy="{{ image.image_tag }}">Copy</button>
+                {% else %}<span>{{ image.builder_label }}, {{ image.status|status_word|lower }}</span>{% endif %}
+                <a class="link link-primary" href="{{ url_for('releases.build_log', image_id=image.id) }}" target="_blank" hx-boost="false">Build log</a>
+              </li>
+              {% endfor %}
+            </ul>
+          </div>
+          <div>
+            <h3>Commits</h3>
+            {% if entry.commits %}
+            <ul class="max-h-64 overflow-y-auto">
+              {% for commit in entry.commits %}
+              <li><code>{{ commit.sha[:7] }}</code> {{ (commit.message or "").split("\n")[0] }}</li>
+              {% endfor %}
+            </ul>
+            {% else %}<p>None recorded: a first build, or nothing new since the one before.</p>{% endif %}
+          </div>
+          <div class="flex flex-wrap gap-2">
+            {% for choice in entry.moves %}
+            <button type="button" class="btn btn-outline btn-sm" data-move hx-get="{{ move_url(choice.manifests, batch) }}" hx-target="[data-move-body]">
+              {{ "Go back to" if choice.back else "Move to" }} {{ batch.short_version }} on {{ choice.servers|join(" and ") }}
+            </button>
+            {% endfor %}
+            {% if doc and can_document %}
+            <a class="btn btn-ghost btn-sm" href="{{ url_for('documentation.view_documentation', batch_id=batch.id) }}">{{ "Edit" if doc.is_complete else "Write" }} release notes</a>
+            {% endif %}
+          </div>
+        </div>
+      </details>
+    </section>
+    {% endif %}
+    {% endfor %}
+  </div>
+  {% if older %}
+  <a class="btn btn-sm" href="{{ url_for('releases.index', app=version.id, show=show + step) }}">Show older versions ({{ older }})</a>
+  {% endif %}
+  {% endif %}
+
+  <p class="mt-8 flex flex-wrap gap-x-6 gap-y-1 border-t border-base-300 pt-4 text-sm">
+    <a class="link link-primary" href="{{ url_for('images.list_images') }}">Every build, failed ones too</a>
+    {% if can_document %}<a class="link link-primary" href="{{ url_for('documentation.list_documentation') }}">Search the release notes</a>{% endif %}
+  </p>
+</div>
+
+<dialog id="move-dialog" class="modal" aria-labelledby="move-title">
+  <div class="modal-box" data-move-body></div>
+  <form method="dialog" class="modal-backdrop"><button>close</button></form>
+</dialog>
+<script src="{{ url_for('static', filename='js/copy-to-clipboard.js') }}"></script>
+<script src="{{ url_for('static', filename='js/history-live.js') }}"></script>
+{% endblock %}

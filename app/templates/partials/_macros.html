@@ -200,3 +200,22 @@
   <p class="file-drop-error mt-1 hidden text-sm text-error" role="alert"></p>
 </div>
 {%- endmacro %}
+
+{# What a worker is doing now, under a history page's title. js/history-live.js
+   polls `url` (the same dict as `live`) and refreshes the page when its
+   snapshot changes. #}
+{% macro live_line(live, url) %}
+<div class="mt-1.5 text-base-content/80" data-live data-live-url="{{ url }}" data-live-snapshot="{{ live.snapshot }}">
+  <p class="flex items-center gap-2" role="status">
+    {% if live.busy %}<span class="loading loading-spinner loading-xs" aria-hidden="true"></span
+    >{% else %}<span class="h-2.5 w-2.5 shrink-0 rounded-full border-2 border-base-content/40" aria-hidden="true"></span>{% endif %}
+    <span data-live-text>{{ live.text }}</span>
+  </p>
+  {% if live.busy %}
+  <details class="mt-1" data-keep-open="live-log">
+    <summary class="w-fit cursor-pointer text-sm">Show the log</summary>
+    <pre class="mt-2 h-56 min-h-20 resize-y overflow-auto rounded-lg bg-base-200 p-3 text-xs whitespace-pre-wrap" data-live-log>{{ live.log }}</pre>
+  </details>
+  {% endif %}
+</div>
+{% endmacro %}
