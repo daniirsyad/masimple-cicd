@@ -1,5 +1,5 @@
 """Seeds the default sidebar/navbar menu tree: Home, Management > Users/Roles/
-Menus/Permissions, Logging > Activity Logs, and Image Builder > Versions/Builders, Releases.
+Menus/Permissions, Logging > Activity Logs, Image Builder > Versions/Builders, Releases, and Deployment > Map/Servers/...
 
 Safe to re-run: existing menu items (matched by label + parent) are detected and left untouched.
 
@@ -26,6 +26,7 @@ _WORKFLOW_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fi
 # batch — every remaining menu row got a matching Lucide icon here, plus
 # migrate_add_missing_icons() below so already-seeded DBs pick them up too
 # (get_or_create only fills in icon on brand-new rows).
+_MAP_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><title>map</title><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"></path><path d="M9 4v14"></path><path d="M15 6v14"></path></svg>'
 _HOUSE_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><title>house</title><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>'
 _BRIEFCASE_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><title>briefcase</title><path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path><rect width="20" height="14" x="2" y="6" rx="2"></rect></svg>'
 _USERS_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><title>users</title><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><path d="M16 3.128a4 4 0 0 1 0 7.744"></path><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><circle cx="9" cy="7" r="4"></circle></svg>'
@@ -102,6 +103,7 @@ _LABEL_ICONS = {
     "Releases": _MILESTONE_ICON,
     "AI Settings": _BOT_ICON,
     "Deployment": _ROCKET_ICON,
+    "Deployment Map": _MAP_ICON,
     "Deployment Servers": _SERVER_ICON,
     "Deployment Manifests": _FILE_CODE_ICON,
     "Helm Charts": _PACKAGE_ICON,
@@ -300,11 +302,21 @@ def run():
         )
 
         get_or_create(
+            "Deployment Map",
+            parent_id=deployment.id,
+            url="/deployment-map",
+            permission_code="deployment_pod.view",
+            order=0,
+            icon=_MAP_ICON,
+            show_in_navbar=False,
+            show_in_sidebar=True,
+        )
+        get_or_create(
             "Deployment Servers",
             parent_id=deployment.id,
             url="/deployment-servers",
             permission_code="deployment_server.view",
-            order=0,
+            order=1,
             icon=_SERVER_ICON,
             show_in_navbar=False,
             show_in_sidebar=True,
@@ -314,19 +326,19 @@ def run():
             parent_id=deployment.id,
             url="/deployment-manifests",
             permission_code="deployment_manifest.view",
-            order=1,
+            order=2,
             icon=_FILE_CODE_ICON,
             show_in_navbar=False,
             show_in_sidebar=True,
         )
-        # Added after Runs was seeded at 3; order 4 avoids a
+        # Added after Runs was seeded at 4; order 5 avoids a
         # same-parent tie on existing installs (Menus can move it).
         get_or_create(
             "Helm Charts",
             parent_id=deployment.id,
             url="/helm-charts",
             permission_code="deployment_manifest.view",
-            order=4,
+            order=5,
             icon=_PACKAGE_ICON,
             show_in_navbar=False,
             show_in_sidebar=True,
@@ -340,7 +352,7 @@ def run():
             parent_id=deployment.id,
             url="/deployment-runs",
             permission_code="deployment_run.view",
-            order=3,
+            order=4,
             icon=_PLAY_ICON,
             show_in_navbar=False,
             show_in_sidebar=True,

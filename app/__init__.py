@@ -221,6 +221,7 @@ def create_app(config_name=None):
     from app.blueprints.auth import auth_bp
     from app.blueprints.builders import builders_bp
     from app.blueprints.deployment_manifests import deployment_manifests_bp
+    from app.blueprints.deployment_map import deployment_map_bp
     from app.blueprints.deployment_pods import deployment_pods_bp
     from app.blueprints.deployment_runs import deployment_runs_bp
     from app.blueprints.deployment_servers import deployment_servers_bp
@@ -267,6 +268,7 @@ def create_app(config_name=None):
     app.register_blueprint(builders_bp, url_prefix="/builders")
     app.register_blueprint(images_bp, url_prefix="/images")
     app.register_blueprint(releases_bp, url_prefix="/releases")
+    app.register_blueprint(deployment_map_bp, url_prefix="/deployment-map")
     app.register_blueprint(documentation_bp, url_prefix="/documentation")
     app.register_blueprint(system_config_bp, url_prefix="/config")
     app.register_blueprint(deployment_servers_bp, url_prefix="/deployment-servers")

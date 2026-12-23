@@ -40,6 +40,7 @@
 <form method="POST" action="{{ url_for('releases.move') }}" class="modal-action">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
   <input type="hidden" name="app" value="{{ version.id }}" />
+  {% if request.values.get("from") == "map" %}<input type="hidden" name="from" value="map" />{% endif %}
   {% if batch %}<input type="hidden" name="batch" value="{{ batch.id }}" />{% endif %}
   {% for manifest in manifests %}<input type="hidden" name="manifest_ids" value="{{ manifest.id }}" />{% endfor %}
   <button type="button" class="btn btn-ghost btn-sm" onclick="this.closest('dialog').close()">Cancel</button>

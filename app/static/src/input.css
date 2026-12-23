@@ -1352,6 +1352,179 @@ html.sidebar-no-anim #app-sidebar details::details-content {
 .rel-more h3 { font-weight: 600; margin-bottom: 0.2rem; }
 .rel-more li { padding: 0.1rem 0; overflow-wrap: anywhere; }
 
+/* Deployment Map (deployment_map/index.html, js/deployment-map.js): clusters
+   are land on a sea, namespaces plots on it, apps cards, a pod one layer. */
+[data-map] {
+  --sea: oklch(90.5% 0.022 170);
+  --land: oklch(95.6% 0.036 128);
+  --plot: var(--color-base-100);
+  --deep: oklch(42% 0.12 136);
+  --quiet: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+  --hair: color-mix(in oklab, var(--color-base-content) 17%, transparent);
+  --pod: #76b04f; --pod-l: #447a27; --pod-r: #569238;
+  --fail: #e4604f; --fail-l: #93231a; --fail-r: #b8352a;
+}
+[data-theme="dark"] [data-map] {
+  --sea: oklch(18.5% 0.022 250);
+  --land: oklch(28.5% 0.032 272);
+  --plot: oklch(23.5% 0.018 256);
+  --deep: oklch(47% 0.13 277);
+  --pod: #8f80f5; --pod-l: #5342d6; --pod-r: #6a59e6;
+  --fail: #ff8d80; --fail-l: #b13a30; --fail-r: #d9564a;
+}
+.map-bad { color: var(--color-error); font-weight: 600; }
+.map-quiet { color: var(--quiet); }
+.map-sea {
+  position: relative;
+  height: calc(100dvh - 14.25rem);
+  min-height: 26rem;
+  overflow: hidden;
+  border-radius: var(--radius-box);
+  background: var(--sea);
+  cursor: grab;
+  touch-action: none;
+}
+.map-sea.map-panning { cursor: grabbing; user-select: none; }
+.map-board { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.map-board.map-glide { transition: transform 0.35s cubic-bezier(0.3, 0.8, 0.3, 1); }
+.map-wires { position: absolute; left: 0; top: 0; z-index: 3; overflow: visible; pointer-events: none; }
+.map-wires path { fill: none; stroke: var(--color-primary); stroke-width: 5; stroke-linecap: round; }
+.map-wires .map-halo { stroke: var(--land); stroke-width: 10; }
+.map-tag {
+  position: absolute;
+  z-index: 4;
+  translate: -50% -50%;
+  padding: 3px 12px;
+  border-radius: 99px;
+  background: var(--deep);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.map-land {
+  position: absolute;
+  width: max-content;
+  padding: 0 16px 16px;
+  border-radius: 26px;
+  background: var(--land);
+  box-shadow: 0 0 0 7px color-mix(in oklab, var(--land) 45%, var(--sea));
+}
+.map-land > header { width: var(--inner); padding: 12px 6px 10px; }
+.map-land h2 { font-size: 29px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+.map-land header p { font-size: 15px; }
+.map-reason { display: block; font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
+.map-plots { display: flex; flex-wrap: wrap; gap: 12px; width: var(--inner); }
+.map-plot {
+  flex-grow: 1;
+  padding: 4px 10px 10px;
+  border: 1.5px solid var(--hair);
+  border-radius: 14px;
+  background: color-mix(in oklab, var(--plot) 40%, transparent);
+}
+.map-plot h3 { padding: 0 4px; font: 600 15px/28px var(--default-font-family, ui-sans-serif, system-ui, sans-serif); color: var(--quiet); }
+.map-cards { display: grid; grid-template-columns: repeat(var(--cols), 226px); gap: 10px; align-items: start; }
+.map-card {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 10px 12px 11px;
+  border: 1.5px solid var(--hair);
+  border-radius: 11px;
+  background: var(--plot);
+  text-align: left;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+.map-card:hover { border-color: var(--primary-text); }
+.map-card-bad { border-color: var(--color-error); }
+.map-card.map-selected { border-color: var(--color-primary); box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 40%, transparent); }
+.map-card.map-dim { opacity: 0.22; }
+.map-card.map-dim:focus-visible { opacity: 1; }
+.map-lost .map-plots { opacity: 0.6; }
+.map-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.map-name, .map-version { font: 650 20px/1.25 var(--font-display); overflow-wrap: anywhere; }
+.map-version { flex: none; max-width: 50%; }
+.map-state { display: block; font-size: 15px; }
+.map-row { display: flex; align-items: flex-end; gap: 9px; margin-top: 9px; font-size: 15px; line-height: 1.25; }
+.map-row b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.map-stack { flex: none; width: 36px; overflow: visible; }
+.map-stack path { stroke-width: 1; stroke-linejoin: round; }
+.map-ready .t { fill: var(--pod); stroke: var(--pod); }
+.map-ready .l { fill: var(--pod-l); stroke: var(--pod-l); }
+.map-ready .r { fill: var(--pod-r); stroke: var(--pod-r); }
+.map-failing .t { fill: var(--fail); stroke: var(--fail); }
+.map-failing .l { fill: var(--fail-l); stroke: var(--fail-l); }
+.map-failing .r { fill: var(--fail-r); stroke: var(--fail-r); }
+.map-starting path { fill: none; stroke: var(--quiet); stroke-width: 1.3; stroke-dasharray: 3 2.5; }
+.map-big {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-content: center;
+  padding: 6px 12px;
+  overflow: hidden;
+  border-radius: 9px;
+  background: var(--plot);
+  font: 650 27px/1.05 var(--font-display);
+  overflow-wrap: anywhere;
+}
+.map-big small { display: block; font-size: 21px; color: var(--quiet); }
+.map-card-bad .map-big small { color: var(--color-error); }
+.map-far .map-big { display: grid; }
+.map-far .map-land h2 { font-size: 42px; }
+.map-far .map-land header p { font-size: 22px; }
+.map-far .map-reason { display: none; }
+.map-far .map-plot h3 { font-size: 22px; }
+.map-zoom, .map-key {
+  position: absolute;
+  bottom: 14px;
+  z-index: 5;
+  display: flex;
+  border: 1px solid var(--hair);
+  border-radius: 10px;
+  background: var(--color-base-100);
+  cursor: auto;
+}
+.map-zoom { left: 14px; gap: 2px; padding: 3px; }
+.map-key { right: 14px; gap: 16px; padding: 7px 14px; font-size: 13px; }
+.map-key span { display: flex; align-items: center; gap: 7px; }
+.map-key .map-stack { width: 24px; }
+.map-panel {
+  position: absolute;
+  inset: 14px 14px 14px auto;
+  z-index: 7;
+  width: 326px;
+  padding: 18px;
+  overflow: auto;
+  border: 1px solid var(--hair);
+  border-radius: 16px;
+  background: var(--color-base-100);
+  cursor: auto;
+  touch-action: auto;
+}
+.map-panel h2 { padding-right: 70px; font-size: 24px; font-weight: 650; line-height: 1.15; overflow-wrap: anywhere; }
+.map-panel h3 { margin: 18px 0 4px; font-size: 17px; font-weight: 650; }
+.map-panel li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid var(--hair); font-size: 14px; }
+.map-panel li > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.map-panel li > :last-child:not(:first-child) { flex: none; max-width: 55%; text-align: right; }
+.map-close { position: absolute; right: 12px; top: 14px; }
+.map-why { margin-top: 12px; padding: 10px 12px; border-radius: 9px; background: color-mix(in oklab, var(--color-error) 12%, var(--color-base-100)); font-size: 14px; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .map-zoom, .map-key, .map-wires, .map-tag { display: none; }
+  .map-sea { height: auto; min-height: 0; padding: 14px; overflow: visible; cursor: auto; touch-action: auto; }
+  .map-board { position: static; transform: none !important; }
+  .map-land { position: static; width: auto; margin-bottom: 26px; }
+  .map-land > header, .map-plots { width: auto; }
+  .map-plot { width: 100%; }
+  .map-cards { grid-template-columns: minmax(0, 1fr); }
+  .map-panel { position: fixed; inset: auto 0 0; z-index: 30; width: auto; max-height: 72vh; border-radius: 18px 18px 0 0; box-shadow: 0 0 0 100vmax #0006; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-board.map-glide, .map-card { transition: none; }
+}
+
 /* Deployment runs (deployment_runs/list.html): one sentence a run, by day. */
 .history-run {
   position: relative;

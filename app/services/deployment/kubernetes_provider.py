@@ -450,6 +450,26 @@ class KubernetesProvider(DeploymentProvider):
             raise RuntimeError(process.stderr.strip() or f"kubectl get {kubectl_kind} failed.")
         return json.loads(process.stdout).get("items", [])
 
+    def everything_running(self):
+        """Every workload, pod, service and ingress on the cluster as raw
+        objects, in one call. Read-only. An account that may not list
+        Ingresses still gets the rest."""
+        try:
+            process = self._run_kubectl(
+                ["get", "deployments,statefulsets,daemonsets,pods,services,ingresses", "--all-namespaces", "-o", "json",
+                 f"--request-timeout={LIVE_STATUS_TIMEOUT_SECONDS}s"],
+                timeout=LIVE_STATUS_TIMEOUT_SECONDS + 5,
+            )
+        except subprocess.TimeoutExpired:
+            raise RuntimeError(f"No answer within {LIVE_STATUS_TIMEOUT_SECONDS} seconds.") from None
+        except OSError as exc:
+            raise RuntimeError(f"Could not run kubectl: {exc}") from None
+        if process.returncode != 0:
+            problems = [line for line in process.stderr.splitlines() if line.strip()]
+            if not problems or not process.stdout.strip() or any("ingresses" not in line for line in problems):
+                raise RuntimeError(process.stderr.strip() or "kubectl get failed.")
+        return json.loads(process.stdout).get("items", [])
+
     def describe_resource(self, kubectl_kind, name, namespace=None):
         args = ["describe", kubectl_kind, name]
         if namespace:

@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Deployment Map - MASIMPLE CICD{% endblock %}
+{% block content %}
+<div data-map data-status-url="{{ url_for('deployment_map.status') }}" data-snapshot="{{ snapshot }}">
+  <h1 class="font-display text-3xl font-bold tracking-tight">Deployment map</h1>
+  <p class="mt-1.5 text-base-content/80" role="status" data-map-summary></p>
+  {% if clusters %}
+  <div class="mt-4 flex flex-wrap items-center gap-2.5">
+    <input type="search" class="input input-sm w-full sm:w-64" placeholder="Find an app" aria-label="Find an app" autocomplete="off" data-map-find />
+    <div class="history-seg" role="group" aria-label="Show" data-map-kind>
+      <label><input type="radio" name="kind" value="all" checked />All</label>
+      <label><input type="radio" name="kind" value="bad" />Needs a look</label>
+      <label><input type="radio" name="kind" value="behind" />Behind</label>
+    </div>
+  </div>
+  <div class="map-sea mt-4">
+    <div class="map-board">
+      <svg class="map-wires" width="1" height="1" aria-hidden="true"></svg>
+      <div data-map-tags></div>
+      <div data-map-lands></div>
+    </div>
+    <div class="map-zoom">
+      <button type="button" class="btn btn-ghost btn-sm" data-zoom="out" aria-label="Zoom out">&minus;</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-zoom="all">Show all</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-zoom="in" aria-label="Zoom in">+</button>
+    </div>
+    <div class="map-key" data-map-key></div>
+    <aside class="map-panel" aria-label="App details" data-map-panel hidden></aside>
+  </div>
+  {% else %}
+  <p class="mt-6 border-t border-base-300 py-6">
+    There is no server you can see here yet.
+    {% if current_user.has_permission("deployment_server.manage") %}<a class="link link-primary" href="{{ url_for('deployment_servers.index') }}">Add a server</a>{% else %}Ask an admin to give your role access to one.{% endif %}
+  </p>
+  {% endif %}
+</div>
+{# tojson is safe in a script, not in an attribute #}
+<script type="application/json" id="deployment-map-data">{{ clusters | tojson }}</script>
+
+<dialog id="map-update-dialog" class="modal" aria-labelledby="move-title">
+  <div class="modal-box" data-move-body></div>
+  <form method="dialog" class="modal-backdrop"><button>close</button></form>
+</dialog>
+{% if current_user.has_permission("deployment.restart") %}
+<dialog id="map-restart-dialog" class="modal" aria-labelledby="restart-title">
+  <div class="modal-box">
+    <h2 class="text-xl font-semibold wrap-anywhere" id="restart-title"></h2>
+    <p class="mt-2 text-sm" data-restart-say></p>
+    <form method="POST" action="{{ url_for('deployment_manifests.restart') }}" class="modal-action">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <input type="hidden" name="from" value="map" />
+      <input type="hidden" name="manifest_ids" value="" />
+      <button type="button" class="btn btn-ghost btn-sm" onclick="this.closest('dialog').close()">Cancel</button>
+      <button type="submit" class="btn btn-primary btn-sm">Restart</button>
+    </form>
+  </div>
+  <form method="dialog" class="modal-backdrop"><button>close</button></form>
+</dialog>
+{% endif %}
+{% include "partials/_pod_check_dialog.html" %}
+<script src="{{ url_for('static', filename='js/pod-check.js') }}"></script>
+<script src="{{ url_for('static', filename='js/deployment-map.js') }}"></script>
+{% endblock %}

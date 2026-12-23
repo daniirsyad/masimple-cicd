@@ -5,7 +5,7 @@ from flask_login import current_user
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload, selectinload, undefer
 
-from app.blueprints.deployment_manifests.routes import enforce_trigger_access, trigger_deploy
+from app.blueprints.deployment_manifests.routes import back_url, enforce_trigger_access, trigger_deploy
 from app.blueprints.releases import releases_bp
 from app.extensions import db
 from app.models import (
@@ -306,7 +306,7 @@ def confirm_move():
 @permission_required("deployment.update")
 def move():
     version = _app_or_404()
-    back = url_for("releases.index", app=version.id)
+    back = back_url(url_for("releases.index", app=version.id))
     try:
         manifests, batch, planned = _planned(version)
     except UnresolvedPlaceholderError as exc:

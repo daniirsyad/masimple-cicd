@@ -919,6 +919,11 @@ def preview():
     return jsonify({"previews": previews})
 
 
+def back_url(default):
+    """Where a deploy or restart returns to: the map when it was asked for there."""
+    return url_for("deployment_map.index") if request.values.get("from") == "map" else default
+
+
 def trigger_deploy(manifests, activity_action, verb, no_manifest_message, back=None):
     """Shared body for deploy() and update() — an update IS a deploy, just
     surfaced under a different button/permission for the case where a
@@ -927,7 +932,7 @@ def trigger_deploy(manifests, activity_action, verb, no_manifest_message, back=N
     there's no behavioral difference at the enqueue level. `back`: where to
     go afterwards, if not the Manifests page (Releases uses this too).
     """
-    back = back or url_for("deployment_manifests.index")
+    back = back_url(back or url_for("deployment_manifests.index"))
     if not manifests:
         flash(no_manifest_message, "error")
         return redirect(back)
@@ -1016,7 +1021,7 @@ def _trigger_teardown_style_action(
     """
     if not manifests:
         flash(no_manifest_message, "error")
-        return redirect(url_for("deployment_manifests.index"))
+        return redirect(back_url(url_for("deployment_manifests.index")))
 
     enforce_trigger_access(manifests)
 
@@ -1030,7 +1035,7 @@ def _trigger_teardown_style_action(
         db.session.delete(run)
         db.session.commit()
         flash(nothing_message, "info")
-        return redirect(url_for("deployment_manifests.index"))
+        return redirect(back_url(url_for("deployment_manifests.index")))
 
     log_activity(
         action=activity_action,
@@ -1047,7 +1052,7 @@ def _trigger_teardown_style_action(
         ),
         "success",
     )
-    return redirect(url_for("deployment_manifests.index"))
+    return redirect(back_url(url_for("deployment_manifests.index")))
 
 
 @deployment_manifests_bp.route("/api/stop-preview", methods=["POST"])
