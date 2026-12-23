@@ -1250,3 +1250,31 @@ def test_poll_loop_logs_only_the_first_failure_of_a_streak(app, monkeypatch):
         telegram_worker._poll_loop(app)
 
     assert "down again" in logged[1]
+
+
+def test_a_failing_command_menu_is_logged_once_and_retried(app, monkeypatch):
+    from app.services.telegram import worker as telegram_worker
+
+    attempts, logged = [], []
+
+    def unreachable(_self, _commands):
+        attempts.append(1)
+        if len(attempts) < 4:
+            raise RuntimeError("unreachable")
+
+    monkeypatch.setattr(telegram_worker, "_commands_registered", False)
+    monkeypatch.setattr(telegram_worker, "_commands_failure_logged", False)
+    monkeypatch.setattr(TelegramNotifier, "set_my_commands", unreachable)
+    monkeypatch.setattr(TelegramNotifier, "get_updates", lambda _self, offset: [])
+    monkeypatch.setattr(telegram_worker, "decrypt", lambda _value: "token")
+    monkeypatch.setattr(telegram_worker, "log_error", lambda **kw: logged.append(kw["source"]))
+    with app.app_context():
+        config = get_system_config()
+        config.telegram_bot_commands_enabled = True
+        config.encrypted_telegram_bot_token = "x"
+        db.session.commit()
+
+    for _ in range(5):
+        telegram_worker._tick(app)
+    assert len(attempts) == 4  # retried until it worked, then left alone
+    assert logged == ["telegram.worker.set_my_commands"]

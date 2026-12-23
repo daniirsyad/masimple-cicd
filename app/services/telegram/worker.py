@@ -112,6 +112,8 @@ _worker_lock = threading.Lock()
 # re-enables telegram_bot_commands_enabled. Only ever touched from the
 # single poll thread, so no lock needed.
 _commands_registered = False
+# Registering is retried every tick until it works; only the first failure is logged.
+_commands_failure_logged = False
 
 # Arbitrary but stable — just needs to not collide with any other advisory
 # lock this app might someday take.
@@ -866,12 +868,12 @@ def _tick(app):
     doesn't need to add its own delay before the next tick), False if this
     tick was skipped (bot commands disabled or no token configured).
     """
-    global _commands_registered
+    global _commands_registered, _commands_failure_logged
 
     with app.app_context():
         config = get_system_config()
         if not config.telegram_bot_commands_enabled or not config.encrypted_telegram_bot_token:
-            _commands_registered = False
+            _commands_registered = _commands_failure_logged = False
             db.session.remove()
             return False
 
@@ -886,12 +888,18 @@ def _tick(app):
             try:
                 notifier.set_my_commands(BOT_COMMANDS)
                 _commands_registered = True
+                _commands_failure_logged = False
             except Exception as exc:
-                log_error(
-                    source="telegram.worker.set_my_commands",
-                    exc=exc,
-                    description=f"Could not register the Telegram bot command menu: {exc}",
-                )
+                if not _commands_failure_logged:
+                    _commands_failure_logged = True
+                    log_error(
+                        source="telegram.worker.set_my_commands",
+                        exc=exc,
+                        description=(
+                            "Could not register the Telegram bot command menu "
+                            f"(retrying quietly until it works): {exc}"
+                        ),
+                    )
 
         offset = (config.telegram_last_update_id or 0) + 1
         updates = notifier.get_updates(offset=offset)
