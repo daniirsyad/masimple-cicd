@@ -867,6 +867,9 @@ onPageReady(() => {
   // --- Start ---------------------------------------------------------------
 
   load(JSON.parse(root.querySelector("[data-canvas-data]").textContent));
+  // "Edit this step" on a failed run links here with ?step=.
+  const wanted = new URLSearchParams(location.search).get("step");
+  if (canManage && draft.steps[wanted]) openCard = wanted;
   render();
 
   let lastWidth = canvas.clientWidth;
@@ -923,6 +926,7 @@ onPageReady(() => {
   // Leaving with a draft: a real page load, and htmx's page swap.
   addEventListener("beforeunload", (event) => isDirty() && event.preventDefault(), { signal });
   document.addEventListener("htmx:confirm", (event) => {
+    if (event.detail.target !== document.body) return; // the Recent runs list refreshing itself
     if (isDirty() && !confirm("Leave without saving your changes to the steps?")) event.preventDefault();
   }, { signal });
 });

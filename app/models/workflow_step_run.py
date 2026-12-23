@@ -33,6 +33,8 @@ class WorkflowStepRun(db.Model):
     # suggested_* columns below are populated instead, and the run just sits
     # here (the poll loop already no-ops on any non-"running" step_run) until
     # workflows.routes.approve_step_run/reject_step_run acts on it.
+    # "kept": it worked in the run this one carries on from (retry_of), so it
+    # didn't run again here.
     status = db.Column(db.String, default="running", nullable=False)
     batch_id = db.Column(UUID(as_uuid=True), db.ForeignKey("build_batches.id"), nullable=True)
     deployment_run_id = db.Column(UUID(as_uuid=True), db.ForeignKey("deployment_runs.id"), nullable=True)

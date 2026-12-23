@@ -7,6 +7,7 @@ from sqlalchemy.orm import joinedload, selectinload
 from app.blueprints.workflows import workflows_bp
 from app.blueprints.workflows.canvas import CanvasError, canvas_payload, save_canvas
 from app.blueprints.workflows.forms import ApproveBuildStepForm, WorkflowForm
+from app.blueprints.workflows.runs import STEP_NAMES, describe_runs, retry_versions, snapshot, step_picks
 from app.extensions import db
 from app.models import (
     ChangeType,
@@ -23,8 +24,10 @@ from app.services.workflow.resolver import (
     resolve_builders_from_selection,
 )
 from app.services.workflow.worker import (
+    ACTIVE_RUN_STATUSES,
     approve_awaiting_step,
     awaiting_review_step_runs_for,
+    enqueue_run_retry,
     enqueue_workflow_run,
     enqueue_workflow_sequence,
     fail_active_runs,
@@ -253,13 +256,28 @@ def create_workflow():
     return _render_index(create_form=form, open_modal="create-workflow-modal")
 
 
+RECENT_RUNS = 20
+
+
+def _recent_runs(workflow):
+    runs = (
+        workflow.runs.options(joinedload(WorkflowRun.triggerer))
+        .order_by(WorkflowRun.created_at.desc())
+        .limit(RECENT_RUNS)
+        .all()
+    )
+    return {
+        "runs": describe_runs(runs, workflow.line_steps.all()) if runs else [],
+        "runs_active": any(run.status in ACTIVE_RUN_STATUSES for run in runs),
+    }
+
+
 def _render_view(workflow, edit_form=None, open_modal=None):
     if edit_form is None:
         edit_form = WorkflowForm(obj=workflow)
         edit_form.allowed_role_ids.data = [str(role.id) for role in workflow.allowed_roles]
     edit_form.allowed_role_ids.choices = _role_choices()
 
-    runs = workflow.runs.order_by(WorkflowRun.created_at.desc()).limit(20).all()
     run_count = workflow.runs.count()
     delete_workflow_impact = (
         f"{run_count} past run(s) keep its name; a run in progress stops." if run_count else None
@@ -270,7 +288,7 @@ def _render_view(workflow, edit_form=None, open_modal=None):
         "workflows/view.html",
         workflow=workflow,
         canvas=canvas,
-        runs=runs,
+        **_recent_runs(workflow),
         delete_workflow_impact=delete_workflow_impact,
         edit_form=edit_form,
         open_modal=open_modal,
@@ -283,6 +301,15 @@ def _render_view(workflow, edit_form=None, open_modal=None):
 def view_workflow(workflow_id):
     workflow = _workflow_or_404(workflow_id)
     return _render_view(workflow)
+
+
+@workflows_bp.route("/<uuid:workflow_id>/runs")
+@permission_required("workflow.view")
+def recent_runs(workflow_id):
+    """Just the Recent runs list, re-fetched by itself while a run is going
+    (refreshing the whole page would drop unsaved step changes)."""
+    workflow = _workflow_or_404(workflow_id)
+    return render_template("workflows/_runs.html", workflow=workflow, **_recent_runs(workflow))
 
 
 @workflows_bp.route("/<uuid:workflow_id>/edit", methods=["POST"])
@@ -551,21 +578,6 @@ def cancel_sequence(sequence_id):
     return redirect(url_for("workflows.index"))
 
 
-def _step_run_links(step_run):
-    if step_run.batch_id:
-        return {"label": "View build", "url": url_for("images.list_images")}
-    if step_run.deployment_run_id:
-        return {"label": "View deployment", "url": url_for("deployment_runs.detail", run_id=step_run.deployment_run_id)}
-    return None
-
-
-def _pod_check_results(step_run):
-    """A check step's per-server results, shown on the run page."""
-    if step_run.pod_check is None:
-        return []
-    return [result.public() for result in step_run.pod_check.results]
-
-
 def _approve_step_run_prefix(step_run_id):
     return f"approve-{step_run_id}-"
 
@@ -598,20 +610,26 @@ def review_queue():
     return render_template("workflows/review.html", step_runs=step_runs, review_forms=review_forms)
 
 
-@workflows_bp.route("/runs/<uuid:run_id>")
-@permission_required("workflow.view")
-def view_run(run_id):
+def _run_or_404(run_id):
     run = WorkflowRun.query.get_or_404(run_id)
     if not run.is_accessible_to(current_user):
         abort(403)
+    return run
 
-    step_runs = run.step_runs.all()
-    step_links = {step_run.id: _step_run_links(step_run) for step_run in step_runs}
-    check_results = {step_run.id: _pod_check_results(step_run) for step_run in step_runs}
+
+def _describe_run(run):
+    line = run.workflow.line_steps.all() if run.workflow else []
+    return describe_runs([run], line, details=True)[0], line
+
+
+@workflows_bp.route("/runs/<uuid:run_id>")
+@permission_required("workflow.view")
+def view_run(run_id):
+    run = _run_or_404(run_id)
+    described, line = _describe_run(run)
     review_forms = {
-        step_run.id: _review_form_for(step_run) for step_run in step_runs if step_run.status == "awaiting_review"
+        str(step_run.id): _review_form_for(step_run) for step_run in run.step_runs.filter_by(status="awaiting_review")
     }
-
     sequence_runs = (
         WorkflowRun.query.filter_by(sequence_id=run.sequence_id).order_by(WorkflowRun.sequence_position).all()
         if run.sequence_id
@@ -621,9 +639,13 @@ def view_run(run_id):
     return render_template(
         "workflows/run.html",
         run=run,
-        step_runs=step_runs,
-        step_links=step_links,
-        check_results=check_results,
+        described=described,
+        step_names=STEP_NAMES,
+        snapshot=snapshot(described),
+        is_active=run.status in ACTIVE_RUN_STATUSES,
+        can_run_all=bool(run.workflow and run.workflow.is_active and line) and run.status not in ACTIVE_RUN_STATUSES,
+        picks=step_picks(line),
+        retry_versions=retry_versions(line, described["failed"]["step_id"]) if described["can_retry"] else [],
         review_forms=review_forms,
         sequence_runs=sequence_runs,
     )
@@ -632,28 +654,34 @@ def view_run(run_id):
 @workflows_bp.route("/runs/<uuid:run_id>/status")
 @permission_required("workflow.view")
 def run_status(run_id):
-    run = WorkflowRun.query.get_or_404(run_id)
-    if not run.is_accessible_to(current_user):
-        abort(403)
+    """Polled by the run page (js/workflow-run.js)."""
+    run = _run_or_404(run_id)
+    described, _line = _describe_run(run)
+    return jsonify({"status": run.status, "steps": described["steps"], "snapshot": snapshot(described)})
 
-    step_runs = run.step_runs.all()
-    return jsonify(
-        {
-            "status": run.status,
-            "step_runs": [
-                {
-                    "id": str(step_run.id),
-                    "step_order": step_run.step_order,
-                    "step_type": step_run.step_type,
-                    "status": step_run.status,
-                    "error": step_run.error,
-                    "link": _step_run_links(step_run),
-                    "check_results": _pod_check_results(step_run),
-                }
-                for step_run in step_runs
-            ],
-        }
+
+@workflows_bp.route("/runs/<uuid:run_id>/retry", methods=["POST"])
+@permission_required("workflow.run")
+def retry_run(run_id):
+    """Run again from the step that failed. The failed run stays as it is."""
+    run = _run_or_404(run_id)
+    retry, created = enqueue_run_retry(run.id, triggered_by=current_user.id)
+    if retry is None:
+        flash("This run can't carry on from where it stopped: its workflow changed since. Run all its steps instead.", "error")
+        return redirect(url_for("workflows.view_run", run_id=run_id))
+    if not created:
+        flash("This run was already run again. Here is that run.", "info")
+        return redirect(url_for("workflows.view_run", run_id=retry.id))
+
+    number = retry.step_runs.count() + 1
+    log_activity(
+        action="RETRY_WORKFLOW_RUN",
+        target_type="workflow_run",
+        target_id=str(retry.id),
+        description=f"Ran workflow '{retry.workflow_label}' again from step {number}, after run {run_id} failed there",
     )
+    flash(f"Running again from step {number}.", "success")
+    return redirect(url_for("workflows.view_run", run_id=retry.id))
 
 
 def _awaiting_review_step_run_or_404(step_run_id):

@@ -80,6 +80,66 @@ def enqueue_workflow_run(workflow, triggered_by):
     return run
 
 
+def retry_step(run, step_runs, line):
+    """The WorkflowStep a run that failed can be run again from, or None.
+    `step_runs` and `line` (the workflow's steps now) are both in run order.
+    Everything up to the failed step must still be the same steps in the same
+    order, or "the steps before it already worked" isn't true any more.
+    """
+    if run.status not in ("failed", "completed_with_failures") or run.workflow is None or not run.workflow.is_active:
+        return None
+    failed = next((i for i, step_run in enumerate(step_runs) if step_run.status == "failed"), None)
+    if failed is None:
+        return None
+    if [s.workflow_step_id for s in step_runs[: failed + 1]] != [step.id for step in line[: failed + 1]]:
+        return None
+    return line[failed]
+
+
+def enqueue_run_retry(run_id, triggered_by):
+    """Run again from the step that failed, as a new run. Returns
+    (run, created): the run already made if someone was first, or
+    (None, False) when it can't be carried on (see retry_step).
+    """
+    # Locked, so two clicks can't both start one.
+    run = WorkflowRun.query.filter_by(id=run_id).populate_existing().with_for_update().one()
+    existing = WorkflowRun.query.filter_by(retry_of_id=run.id).first()
+    if existing is not None:
+        db.session.rollback()
+        return existing, False
+    step_runs = run.step_runs.all()
+    step = retry_step(run, step_runs, run.workflow.line_steps.all() if run.workflow else [])
+    if step is None:
+        db.session.rollback()
+        return None, False
+
+    retry = WorkflowRun(
+        workflow_id=run.workflow_id,
+        status="queued",
+        triggered_by=triggered_by,
+        retry_of_id=run.id,
+        current_step_id=step.id,
+    )
+    db.session.add(retry)
+    db.session.flush()
+    now = datetime.utcnow()
+    for step_run in step_runs:
+        if step_run.workflow_step_id == step.id:
+            break
+        db.session.add(
+            WorkflowStepRun(
+                workflow_run_id=retry.id,
+                workflow_step_id=step_run.workflow_step_id,
+                step_order=step_run.step_order,
+                step_type=step_run.step_type,
+                status="kept",
+                finished_at=now,
+            )
+        )
+    db.session.commit()
+    return retry, True
+
+
 def enqueue_workflow_sequence(workflows, triggered_by, on_failure="stop"):
     """Run in order: one click, several workflows, one after another. The
     first run is queued now; each other one is created "waiting" on the run
@@ -452,7 +512,8 @@ def _tick(app):
         _release_waiting_runs()
         queued_runs = WorkflowRun.query.filter_by(status="queued").with_for_update(skip_locked=True).all()
         for run in queued_runs:
-            step = _first_step(run.workflow_id)
+            # Set already on a run that carries on from a failed one.
+            step = run.current_step or _first_step(run.workflow_id)
             if step is None:
                 run.status = "success"
                 run.started_at = datetime.utcnow()

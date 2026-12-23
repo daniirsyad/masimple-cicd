@@ -47,9 +47,14 @@ class WorkflowRun(db.Model):
     after_run_id = db.Column(UUID(as_uuid=True), db.ForeignKey("workflow_runs.id"), nullable=True)
     sequence_on_failure = db.Column(db.String, nullable=True)
     skipped_reason = db.Column(db.String, nullable=True)
+    # "Run again from step N": the failed run this one carries on from. Its
+    # earlier steps are copied here as "kept" step runs, and current_step_id
+    # is set from the start to the step it begins at.
+    retry_of_id = db.Column(UUID(as_uuid=True), db.ForeignKey("workflow_runs.id"), nullable=True, index=True)
 
     workflow = db.relationship("Workflow", backref=db.backref("runs", lazy="dynamic"))
-    after_run = db.relationship("WorkflowRun", remote_side=[id])
+    after_run = db.relationship("WorkflowRun", remote_side=[id], foreign_keys=[after_run_id])
+    retry_of = db.relationship("WorkflowRun", remote_side=[id], foreign_keys=[retry_of_id])
     triggerer = db.relationship("User")
     current_step = db.relationship("WorkflowStep")
 

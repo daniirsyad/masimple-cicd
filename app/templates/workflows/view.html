@@ -1,4 +1,4 @@
-{% extends "base.html" %} {% from "partials/_macros.html" import delete_impact, entry_actions, status_line %} {% block title %}{{
+{% extends "base.html" %} {% from "partials/_macros.html" import delete_impact, entry_actions %} {% block title %}{{
 workflow.name }} - Workflows - MASIMPLE CICD{% endblock %} {% block content %}
 
 <div class="flex flex-wrap items-center justify-between gap-2">
@@ -61,41 +61,18 @@ workflow.name }} - Workflows - MASIMPLE CICD{% endblock %} {% block content %}
   <div class="wfc-note" role="status" hidden></div>
 </section>
 
-<div class="card mt-4 bg-base-100 shadow-xs">
-  <div class="card-body p-4">
-    <h2 class="card-title text-base">Recent Runs</h2>
+<section class="wfc wfr-recent mt-6" aria-label="Recent runs">
+  <div class="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+    <h2 class="font-display text-xl font-semibold">Recent runs</h2>
     {% if runs %}
-    <div class="mt-2 overflow-x-auto">
-      <table class="table table-sm">
-        <thead>
-          <tr>
-            <th>Status</th>
-            <th>Triggered By</th>
-            <th>Started</th>
-            <th>Finished</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for run in runs %}
-          <tr>
-            <td>
-              {{ status_line('success' if run.status == 'success' else ('busy' if run.status in ('running', 'queued') else 'error'), run.status|status_word) }}
-            </td>
-            <td>{{ run.triggerer.username if run.triggerer else "—" }}</td>
-            <td>{{ run.started_at|localtime if run.started_at else "—" }}</td>
-            <td>{{ run.finished_at|localtime if run.finished_at else "—" }}</td>
-            <td><a class="link link-primary" href="{{ url_for('workflows.view_run', run_id=run.id) }}">View</a></td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    {% else %}
-    <p class="mt-2 text-sm text-base-content/60">This workflow hasn't been run yet.</p>
+    <label class="flex cursor-pointer items-center gap-2 text-sm">
+      <input type="checkbox" class="toggle toggle-sm" data-only-failed />
+      Only runs with a failure
+    </label>
     {% endif %}
   </div>
-</div>
+  {% include "workflows/_runs.html" %}
+</section>
 
 {% if can_manage %}
 <dialog id="edit-workflow-modal" class="modal">

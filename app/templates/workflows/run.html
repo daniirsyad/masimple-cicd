@@ -1,32 +1,43 @@
-{% extends "base.html" %} {% import "partials/_macros.html" as macros %} {% block title %}Run - {{ run.workflow_label
-}} - MASIMPLE CICD{% endblock %} {% block content %}
+{% extends "base.html" %} {% import "partials/_macros.html" as macros %} {% block title %}{{ described.headline }} - {{ run.workflow_label }} - MASIMPLE CICD{% endblock %} {% block content %}
+{% set can_run = current_user.has_permission("workflow.run") %}
+{% set item = described %}
+{% set icons = {
+  'build': '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',
+  'deploy': '<path d="M12 15V4m-5 5 5-5 5 5"/><path d="M4 15v5h16v-5"/>',
+  'check': '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
+  'success': '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  'failed': '<path d="m6 6 12 12M18 6 6 18"/>',
+  'awaiting_review': '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+} %}
+{% macro icon(name) %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ icons[name]|safe }}</svg>{% endmacro %}
 
-<div class="flex flex-wrap items-center justify-between gap-2">
+<p class="mb-2 text-sm">
+  {% if run.workflow_id %}<a class="link" href="{{ url_for('workflows.view_workflow', workflow_id=run.workflow_id) }}">Back to {{ run.workflow_label }}</a>
+  {% else %}{{ run.workflow_label }}{% endif %}
+</p>
+<div class="flex flex-wrap items-start justify-between gap-2">
   <div>
-    <h1 class="text-2xl font-bold">
-      {% if run.workflow_id %}
-      <a class="link" href="{{ url_for('workflows.view_workflow', workflow_id=run.workflow_id) }}"
-        >{{ run.workflow_label }}</a
-      >
-      {% else %}{{ run.workflow_label }}{% endif %}
-      — Run
-    </h1>
-    <p class="mt-1 text-sm text-base-content/60">
-      Triggered by {{ run.triggerer.username if run.triggerer else "—" }}
-      {% if run.started_at %}at {{ run.started_at|localtime }}{% endif %}
+    <h1 class="font-display text-2xl font-bold text-balance">{{ described.headline }}</h1>
+    <p class="mt-1 text-sm text-base-content/70">{% include "workflows/_run_facts.html" %}</p>
+    {% if run.retry_of_id or described.retried_by %}
+    <p class="mt-1 flex flex-wrap gap-4 text-sm">
+      {% if run.retry_of_id %}<a class="link link-primary" href="{{ url_for('workflows.view_run', run_id=run.retry_of_id) }}">See the run before it</a>{% endif %}
+      {% if described.retried_by %}<a class="link link-primary" href="{{ url_for('workflows.view_run', run_id=described.retried_by.id) }}">See the run after it</a>{% endif %}
     </p>
+    {% endif %}
   </div>
-  <span
-    id="run-status-badge"
-    class="badge {{ 'badge-success' if run.status == 'success' else 'badge-error' if run.status in ('failed', 'completed_with_failures') else 'badge-ghost' if run.status in ('waiting', 'skipped') else 'badge-info' }}"
-    >{{ run.status|status_word }}</span
-  >
+  {% if can_run and can_run_all %}
+  <form method="POST" action="{{ url_for('workflows.run_workflow', workflow_id=run.workflow_id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <button type="submit" class="btn btn-ghost btn-sm">Run all steps again</button>
+  </form>
+  {% endif %}
 </div>
 
 {% if run.status == 'waiting' %}
 <div role="status" class="alert mt-4 text-sm">
   <span>
-    Waiting its turn. It starts when
+    It starts when
     {% if run.after_run %}<a class="link" href="{{ url_for('workflows.view_run', run_id=run.after_run.id) }}">{{ run.after_run.workflow_label }}</a>{% else %}the run before it{% endif %}
     finishes{{ '.' if run.sequence_on_failure == 'continue' else ', if that one succeeds.' }}
   </span>
@@ -57,69 +68,94 @@
 </div>
 {% endif %}
 
-{% set review_step_run = step_runs|selectattr('status', 'equalto', 'awaiting_review')|first %}
-{% if review_step_run and current_user.has_permission("workflow.run") %}
-<div class="mt-4">{{ macros.workflow_review_card(review_step_run, review_forms[review_step_run.id]) }}</div>
-{% endif %}
-
-<div
-  id="workflow-run-page"
-  data-status-url="{{ url_for('workflows.run_status', run_id=run.id) }}"
-  data-has-awaiting-review="{{ 'true' if review_step_run else 'false' }}"
-  data-initial-status="{{ run.status }}"
-  class="card mt-4 bg-base-100 shadow-xs"
+{# Cards are placed and wired by js/workflow-run.js, which also polls while
+   the run is going and re-fetches the page when it changed. #}
+<section
+  class="wfc wfr mt-4"
+  aria-label="Steps"
+  data-workflow-run
+  data-run-status="{{ run.status }}"
+  data-poll-url="{{ url_for('workflows.run_status', run_id=run.id) if is_active else '' }}"
+  data-snapshot="{{ snapshot }}"
 >
-  <div class="card-body p-4">
-    <h2 class="card-title text-base">Steps</h2>
-    <div class="mt-2 overflow-x-auto">
-      <table class="table table-sm">
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>Type</th>
-            <th>Status</th>
-            <th>Details</th>
-          </tr>
-        </thead>
-        <tbody id="workflow-run-steps-body">
-          {% for step_run in step_runs %}
-          <tr class="workflow-step-run-row" data-step-run-id="{{ step_run.id }}">
-            <td>{{ step_run.step_order + 1 }}</td>
-            <td>
-              {% if step_run.step_type == "build" %}
-              <span class="badge badge-primary badge-sm">Build</span>
-              {% elif step_run.step_type == "check" %}
-              <span class="badge badge-secondary badge-sm">Check</span>
-              {% else %}
-              <span class="badge badge-info badge-sm">Deploy</span>
-              {% endif %}
-            </td>
-            <td>
-              <span
-                class="step-run-status badge badge-sm {{ 'badge-success' if step_run.status == 'success' else 'badge-error' if step_run.status == 'failed' else 'badge-warning' if step_run.status == 'awaiting_review' else 'badge-info' }}"
-                >{{ step_run.status|status_word }}</span
-              >
-            </td>
-            <td class="step-run-details text-xs">
-              {% if step_run.error %}
-              <span class="text-error">{{ step_run.error }}</span>
-              {% endif %} {% set link = step_links.get(step_run.id) %} {% if link %}
-              <a class="link link-primary" href="{{ link.url }}">{{ link.label }}</a>
-              {% endif %}
-              {% for result in check_results.get(step_run.id, []) %}
-              <div class="flex items-baseline gap-1.5">
-                <span class="status-dot shrink-0 {{ {'success': 'status-dot-success', 'failed': 'status-dot-error'}.get(result.status, '') }}"></span>
-                <span>{{ result.manifest }} on {{ result.server }}: {{ result.message or 'Checking...' }}</span>
-              </div>
-              {% endfor %}
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+  {% if described.steps %}
+  <div class="wfc-canvas">
+    <div class="wfc-board">
+      <svg class="wfc-wires" aria-hidden="true"></svg>
+      <div class="wfc-start" aria-hidden="true">
+        <div class="wfc-disc"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z" /></svg></div>
+        <span>Run</span>
+      </div>
+      {% for step in described.steps %}
+      <article
+        class="wfc-step {{ 'wfc-off' if step.status == 'todo' else 'wfc-on' }}"
+        data-status="{{ step.status }}"
+        aria-label="Step {{ step.number }}: {{ step_names[step.type] }}"
+      >
+        <header>{{ icon(step.type) }}<h2>{{ step_names[step.type] }}</h2><span class="wfc-num">{{ step.number }}</span></header>
+        <div class="wfc-through"></div>
+        <span class="wfc-port wfc-in"></span><span class="wfc-port wfc-out"></span>
+        <div class="wfc-body">
+          <p class="wfr-state">
+            {% if step.status == 'running' %}<span class="loading loading-spinner loading-xs"></span>
+            {% elif step.status in icons %}{{ icon(step.status) }}{% endif %}
+            <span class="wrap-anywhere">{{ step.title }}</span>
+            {% if step.took %}<time>{{ step.took }}</time>{% endif %}
+          </p>
+          {% if not step['items'] and picks.get(step.step_id) %}<div class="wfc-targets">{{ picks[step.step_id] }}</div>{% endif %}
+          {% if step.status == 'kept' %}
+          <p class="wfc-say">It worked before, so this run started after it.</p>
+          {% endif %}
+          {% if step.error %}<p class="wrap-anywhere">{{ step.error }}</p>{% endif %}
+          {% if step['items'] %}
+          <ul class="wfr-items">
+            {% for part in step['items'] %}
+            <li class="{{ 'wfr-no' if part.status == 'failed' else '' }}">
+              {% if part.status in ('success', 'failed') %}{{ icon(part.status) }}{% else %}<i></i>{% endif %}
+              <span class="wrap-anywhere">{{ part.text }}{% if part.status not in ('success', 'failed', 'running') %} ({{ part.status|status_word|lower }}){% endif %}</span>
+            </li>
+            {% endfor %}
+          </ul>
+          {% endif %}
+          {% if step.link %}<p class="mt-2"><a class="link link-primary" href="{{ step.link.url }}">{{ step.link.label }}</a></p>{% endif %}
+          {% if step.status == 'awaiting_review' and can_run and step.id in review_forms %}
+          <p class="wfc-say">Drafted from the commits since the last build. Change what you need.</p>
+          {{ macros.workflow_review_forms(step.id, review_forms[step.id], narrow=True) }}
+          {% endif %}
+          {% if step is sameas described.failed and can_run and not is_active %}
+          <div class="wfr-retry">
+            {% if described.retried_by %}
+            <p>This was run again.</p>
+            <a class="btn btn-sm" href="{{ url_for('workflows.view_run', run_id=described.retried_by.id) }}">See that run</a>
+            {% elif described.can_retry %}
+            <form method="POST" action="{{ url_for('workflows.retry_run', run_id=run.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <button type="submit" class="btn btn-primary btn-sm">Run again from here</button>
+            </form>
+            <p>
+              {% if step.number == 1 %}Every step runs again{% elif step.number == 2 %}Step 1 won't run again{% elif step.number == 3 %}Steps 1 and 2 won't run again{% else %}Steps 1 to {{ step.number - 1 }} won't run again{% endif %}, and changes you made to the steps since are used.
+            </p>
+            {% if retry_versions %}
+            <p class="wrap-anywhere">The next deploy uses the newest builds: {{ retry_versions[:4]|join(', ') }}{% if retry_versions|length > 4 %} and {{ retry_versions|length - 4 }} more{% endif %}.</p>
+            {% endif %}
+            {% elif can_run_all %}
+            <p>The steps changed since this run, so it can't carry on from here. Use Run all steps again.</p>
+            {% endif %}
+            {% if described.can_retry and current_user.has_permission("workflow.manage") %}
+            <a class="btn btn-ghost btn-sm -ml-3" href="{{ url_for('workflows.view_workflow', workflow_id=run.workflow_id, step=step.step_id) }}">Edit this step</a>
+            {% endif %}
+          </div>
+          {% endif %}
+        </div>
+      </article>
+      {% endfor %}
+      <div class="wfc-finish {{ '' if run.status in ('success', 'completed_with_failures') else 'wfr-off' }}" aria-hidden="true"><i></i><span>Finish</span></div>
     </div>
   </div>
-</div>
+  {% elif run.status != 'skipped' %}
+  <p class="text-sm text-base-content/70">No step of this run was recorded.</p>
+  {% endif %}
+</section>
 
-<script src="{{ url_for('static', filename='js/workflows.js') }}"></script>
+<script src="{{ url_for('static', filename='js/workflow-run.js') }}"></script>
 {% endblock %}

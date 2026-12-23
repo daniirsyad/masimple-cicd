@@ -1,5 +1,4 @@
-# Run/build/deploy status codes in the words people read. Twin of
-# STATUS_WORDS in static/js/workflows.js (the run page re-renders by JS).
+# Run/build/deploy status codes in the words people read.
 STATUS_WORDS = {
     "success": "Succeeded",
     "failed": "Failed",
@@ -10,6 +9,7 @@ STATUS_WORDS = {
     "waiting": "Waiting its turn",
     "skipped": "Skipped",
     "awaiting_review": "Waiting for review",
+    "kept": "Not run again",
 }
 
 

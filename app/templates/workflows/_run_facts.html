@@ -1,0 +1,3 @@
+{% set when = run.started_at or run.created_at -%}
+{% if run.retry_of_id %}Carried on from an earlier run. {% endif -%}
+{% if run.status != 'skipped' %}{{ 'Started' if run.started_at else 'Asked for' }} <time title="{{ when|localtime }}">{{ when|timeago }}</time>{% else %}Asked for <time title="{{ run.created_at|localtime }}">{{ run.created_at|timeago }}</time>{% endif %}{% if run.triggerer %} by {{ run.triggerer.username }}{% endif %}{% if item.took and run.status != 'skipped' %}, took {{ item.took }}{% endif %}

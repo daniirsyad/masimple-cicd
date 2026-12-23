@@ -306,8 +306,8 @@ class TestWorkflowCheckStep:
 
         client = perm_client("workflow.view", "workflow.manage")
         assert b"shop on kube1: 1 of 1 workload ready." in client.get(f"/workflows/runs/{run_id}").data
-        [step] = client.get(f"/workflows/runs/{run_id}/status").get_json()["step_runs"]
-        assert step["step_type"] == "check" and step["check_results"][0]["status"] == "success"
+        [step] = client.get(f"/workflows/runs/{run_id}/status").get_json()["steps"]
+        assert step["type"] == "check" and step["items"][0]["status"] == "success"
 
 
 class TestAfterADeploy:

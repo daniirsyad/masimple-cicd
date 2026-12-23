@@ -1189,3 +1189,250 @@ html.sidebar-no-anim #app-sidebar details::details-content {
 .wfc-readonly .wfc-port {
   pointer-events: none;
 }
+
+/* A workflow's runs: the run page's cards (js/workflow-run.js, on top of the
+   canvas's .wfc) and the Recent runs list (workflows/_runs.html). */
+.wfr .wfc-step header {
+  cursor: default;
+  touch-action: auto;
+  padding-right: 0.9rem;
+}
+.wfr .wfc-port {
+  pointer-events: none;
+}
+.wfr .wfc-step:is([data-status="running"], [data-status="awaiting_review"]) {
+  border-color: var(--wire);
+}
+.wfr .wfc-step[data-status="failed"] {
+  border-color: var(--color-error);
+}
+.wfr [data-status="failed"] > .wfc-through {
+  background: var(--color-error);
+}
+.wfr [data-status="failed"] > .wfc-port::before {
+  border-color: var(--color-error);
+}
+.wfr [data-status="failed"] .wfc-num {
+  color: var(--color-error);
+}
+.wfr :is([data-status="todo"], [data-status="kept"]) .wfc-num {
+  color: var(--quiet);
+}
+.wfr,
+.wfr-recent {
+  --faded: color-mix(in oklab, var(--wire) 40%, var(--color-base-100));
+}
+.wfr .wfc-step[data-status="kept"] {
+  border-color: var(--hair);
+}
+.wfr [data-status="kept"] > .wfc-through {
+  background: var(--faded);
+}
+.wfr [data-status="kept"] > .wfc-port::before {
+  border-color: var(--faded);
+}
+.wfc-wire.wfr-kept {
+  stroke: var(--faded);
+}
+.wfc-wire.wfr-broke {
+  stroke: var(--color-error);
+}
+.wfr [data-status="running"] > .wfc-through {
+  --way: 90deg;
+  background: repeating-linear-gradient(var(--way), var(--wire) 0 14px, var(--faded) 14px 24px) 0 0 / calc(100% + 24px) 100%;
+  animation: wfr-flow 0.8s linear infinite;
+}
+.wfr .wfc-tall [data-status="running"] > .wfc-through {
+  --way: 180deg;
+  background-size: 100% calc(100% + 24px);
+  animation-name: wfr-flow-down;
+}
+@keyframes wfr-flow { from { background-position: -24px 0; } }
+@keyframes wfr-flow-down { from { background-position: 0 -24px; } }
+.wfr .wfc-finish.wfr-off i {
+  border-color: var(--loose);
+  border-width: 3px;
+}
+.wfr-label {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 3;
+  background: var(--color-base-100);
+  color: var(--color-error);
+  border: 1.5px solid var(--color-error);
+  border-radius: 14px;
+  padding: 0.2rem 0.6rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.wfc-tall .wfr-label {
+  transform: translate(0, -50%);
+}
+.wfr-state {
+  display: flex;
+  gap: 0.4rem;
+  align-items: baseline;
+  font-weight: 600;
+  margin-bottom: 0.3rem;
+}
+.wfr-state svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  align-self: center;
+}
+.wfr-state time {
+  margin-left: auto;
+  font-weight: 400;
+  color: var(--quiet);
+  white-space: nowrap;
+}
+[data-status="success"] .wfr-state { color: var(--primary-text); }
+[data-status="failed"] .wfr-state { color: var(--color-error); }
+:is([data-status="todo"], [data-status="kept"]) .wfr-state { color: var(--quiet); }
+.wfr-state time { color: var(--quiet); }
+.wfr-items {
+  margin-top: 0.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.84rem;
+}
+.wfr-items li {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  gap: 0.4rem;
+}
+.wfr-items svg {
+  width: 14px;
+  height: 14px;
+  margin-top: 0.18rem;
+}
+.wfr-items i {
+  width: 6px;
+  height: 6px;
+  margin: 0.45rem 4px 0;
+  border-radius: 50%;
+  background: var(--loose);
+}
+.wfr-items .wfr-no svg {
+  color: var(--color-error);
+}
+.wfr-retry {
+  margin-top: 0.8rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--hair);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.45rem;
+}
+.wfr-retry p {
+  font-size: 0.82rem;
+  color: var(--quiet);
+}
+
+.wfr-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.wfr-run {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--trace) minmax(0, 1fr) auto;
+  gap: 0.3rem 1.4rem;
+  align-items: center;
+  padding: 0.8rem 1rem;
+  background: var(--color-base-100);
+  border: 1.5px solid var(--hair);
+  border-radius: 0.8rem;
+}
+.wfr-run:hover {
+  background: color-mix(in oklab, var(--color-base-200) 45%, var(--color-base-100));
+}
+.wfr-run.wfr-bad {
+  border-color: color-mix(in oklab, var(--color-error) 45%, var(--hair));
+}
+.wfr-run.wfr-now {
+  border-color: color-mix(in oklab, var(--wire) 60%, var(--hair));
+}
+.wfr-run h3 {
+  font: 600 1.05rem/1.3 var(--font-display);
+}
+/* The whole card opens the run; its button sits above the link. */
+.wfr-run h3 a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 0.8rem;
+}
+.wfr-run h3 a:focus-visible {
+  outline: none;
+}
+.wfr-run h3 a:focus-visible::after {
+  outline: 3px solid var(--wire);
+  outline-offset: 2px;
+}
+.wfr-why {
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+.wfr-facts {
+  font-size: 0.84rem;
+  color: var(--quiet);
+}
+.wfr-do {
+  position: relative;
+  z-index: 1;
+}
+.wfr-trace {
+  overflow: visible;
+  fill: none;
+  stroke: var(--wire);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+}
+.wfr-trace path {
+  stroke: var(--color-error);
+}
+.wfr-trace .wfr-kept {
+  stroke: var(--faded);
+  stroke-width: 2.5;
+}
+.wfr-trace .wfr-todo {
+  stroke: var(--loose);
+  stroke-width: 2;
+}
+.wfr-trace line.wfr-todo {
+  stroke-dasharray: 0.5 6;
+}
+.wfr-trace .wfr-on {
+  fill: var(--wire);
+  animation: wfr-beat 1.2s ease-in-out infinite;
+}
+@keyframes wfr-beat { 50% { opacity: 0.35; } }
+.wfr-none {
+  display: none;
+}
+.wfr-recent:has([data-only-failed]:checked) .wfr-run:not(.wfr-bad) {
+  display: none;
+}
+.wfr-recent:has([data-only-failed]:checked):not(:has(.wfr-bad)) .wfr-none {
+  display: block;
+}
+@media (max-width: 760px) {
+  .wfr-run {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wfr-do .btn {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wfr-trace .wfr-on,
+  .wfr [data-status="running"] > .wfc-through {
+    animation: none;
+  }
+}

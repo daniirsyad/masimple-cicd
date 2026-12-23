@@ -445,11 +445,10 @@ class TestApproveRejectStepRun:
         response = workflow_client.get(f"/workflows/runs/{run_id}")
         assert response.status_code == 200
         html = response.data.decode()
-        assert "Awaiting Review" in html
         assert f'action="/workflows/step-runs/{step_run_id}/approve"' in html
         assert f'action="/workflows/step-runs/{step_run_id}/reject"' in html
         assert 'value="api"' in html  # pre-filled from suggested_object_names
-        assert "Waiting for review" in html  # step status badge in the polled table
+        assert "Waiting for review" in html  # the step card's status
 
     def test_review_queue_page_lists_the_step_with_its_workflow_name(
         self, workflow_client, app, base_entities, monkeypatch
@@ -782,7 +781,7 @@ class TestViewRunPageRendering:
         assert status_response.status_code == 200
         payload = status_response.get_json()
         assert payload["status"] == "completed_with_failures"
-        assert len(payload["step_runs"]) == 2
+        assert len(payload["steps"]) == 2
 
 
 class TestBuilderDeleteGuardedByWorkflowReference:

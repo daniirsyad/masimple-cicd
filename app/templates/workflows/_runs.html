@@ -1,0 +1,60 @@
+{# A workflow's recent runs. Re-fetches itself while one is going. The "Only
+   runs with a failure" switch is CSS (.wfr-recent in input.css).
+   hx-disinherit: or its links would load the next page inside this list. #}
+{% set longest = [1, runs|map(attribute='steps')|map('length')|max if runs else 1]|max %}
+{% set gap = [36, [220 // longest, 15]|max]|min %}
+<div
+  class="wfr-list"
+  style="--trace: {{ 20 + gap * (longest - 1) }}px"
+  {% if runs_active %}hx-get="{{ url_for('workflows.recent_runs', workflow_id=workflow.id) }}"
+  hx-trigger="every 4s [!document.hidden]"
+  hx-target="this"
+  hx-swap="outerHTML"
+  hx-disinherit="hx-target hx-swap"{% endif %}
+>
+  {% for item in runs %}
+  {% set run = item.run %}
+  <article class="wfr-run {{ 'wfr-bad' if item.failed or run.status == 'failed' else 'wfr-now' if run.status in ('running', 'queued') else '' }}">
+    {% if item.steps %}
+    <svg class="wfr-trace" width="{{ 20 + gap * (item.steps|length - 1) }}" height="24" aria-hidden="true">
+      {% for step in item.steps %}
+      {% set x = 10 + gap * loop.index0 %}
+      {% if not loop.last %}
+      {% set after = loop.nextitem.status %}
+      {% set room = 9 if after == 'todo' else 6 %}
+      <line class="{{ 'wfr-todo' if after == 'todo' else 'wfr-kept' if step.status == 'kept' and after == 'kept' else '' }}" x1="{{ x + room }}" x2="{{ x + gap - room }}" y1="12" y2="12" />
+      {% endif %}
+      {% if step.status == 'failed' %}
+      <path d="M{{ x - 5 }} 7l10 10m0-10l-10 10" />
+      {% else %}
+      <circle class="{{ {'todo': 'wfr-todo', 'kept': 'wfr-kept', 'running': 'wfr-on', 'awaiting_review': 'wfr-on'}.get(step.status, '') }}" cx="{{ x }}" cy="12" r="{{ 4 if step.status == 'todo' else 5.5 }}" />
+      {% endif %}
+      {% endfor %}
+    </svg>
+    {% else %}<span></span>{% endif %}
+    <div class="min-w-0">
+      <h3><a href="{{ url_for('workflows.view_run', run_id=run.id) }}">{{ item.headline }}</a></h3>
+      {% if item.failed %}<p class="wfr-why">{{ item.failed.reason }}</p>
+      {% elif run.skipped_reason %}<p class="wfr-why">{{ run.skipped_reason }}</p>{% endif %}
+      <p class="wfr-facts">{% include "workflows/_run_facts.html" %}</p>
+    </div>
+    {% if current_user.has_permission("workflow.run") or item.retried_by %}
+    <div class="wfr-do">
+      {% if item.retried_by %}
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('workflows.view_run', run_id=item.retried_by.id) }}">{{ 'Run again, and it worked' if item.retried_by.status == 'success' else 'See the next try' }}</a>
+      {% elif item.can_retry %}
+      <form method="POST" action="{{ url_for('workflows.retry_run', run_id=run.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <button type="submit" class="btn btn-sm {{ 'btn-primary' if loop.first else '' }}">Run again from step {{ item.failed.number }}</button>
+      </form>
+      {% elif item.reviewing %}
+      <a class="btn btn-sm" href="{{ url_for('workflows.view_run', run_id=run.id) }}">Review</a>
+      {% endif %}
+    </div>
+    {% endif %}
+  </article>
+  {% else %}
+  <p class="text-sm text-base-content/70">This workflow hasn't been run yet. Click Run to start it.</p>
+  {% endfor %}
+  {% if runs %}<p class="wfr-none text-sm text-base-content/70">None of the last {{ runs|length }} runs failed.</p>{% endif %}
+</div>
