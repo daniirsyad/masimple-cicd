@@ -18,7 +18,7 @@ MASIMPLE CICD{% endblock %}
 {% endfor %}
 
 <div class="flex flex-wrap items-center justify-between gap-2">
-  <h1 class="text-2xl font-bold">Deployment Manifests</h1>
+  <h1 class="font-display text-3xl font-bold tracking-tight">Deployment Manifests</h1>
   {% if current_user.has_permission("deployment_manifest.manage") %}
   <div class="flex gap-2">
     <a class="btn btn-sm" href="{{ url_for('deployment_manifests.archived') }}">Archived</a>

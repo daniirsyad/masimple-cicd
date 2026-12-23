@@ -82,6 +82,8 @@ LIST_PAGES = [
     "/",
     "/images/",
     "/releases/",
+    "/logs/errors",
+    "/logs/errors/all",
     "/deployment-runs/",
     "/builders/",
     "/deployment-manifests/",
@@ -208,7 +210,7 @@ def test_list_page_queries_do_not_grow_with_rows(app, perm_client, list_entities
 
     monkeypatch.setattr("app.blueprints.builders.routes.provider_for_git_source", lambda source: FakeGit())
     client = perm_client(*PAGE_CODES)
-    list_entities["deployed"] = path in ("/releases/", "/deployment-runs/")
+    list_entities["deployed"] = path in ("/", "/releases/", "/deployment-runs/")
     _add_rows(app, list_entities, 1)
     few = client.get(path)
     assert few.status_code == 200

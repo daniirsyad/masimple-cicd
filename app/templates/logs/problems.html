@@ -1,0 +1,77 @@
+{% extends "base.html" %} {% block title %}Error Logs - MASIMPLE CICD{% endblock %}
+{% block content %}
+<div class="max-w-6xl">
+  <h1 class="font-display text-3xl font-bold tracking-tight">Error Logs</h1>
+  <p class="mt-1.5 text-base-content/80">
+    {% if recent %}{{ recent }} problem{{ '' if recent == 1 else 's' }} seen in the last hour{{ ", " ~ earlier ~ " earlier this week" if earlier else "" }}
+    {% elif earlier %}Nothing in the last hour, {{ earlier }} problem{{ '' if earlier == 1 else 's' }} earlier this week
+    {% else %}No errors in the last 7 days{% endif %}
+  </p>
+
+  <form method="get" class="mt-5 flex flex-wrap items-center gap-2.5" data-filters>
+    <div class="history-seg" role="group" aria-label="When">
+      <label><input type="radio" name="when" value="" {{ '' if only_recent else 'checked' }} />Last 7 days</label>
+      <label><input type="radio" name="when" value="hour" {{ 'checked' if only_recent else '' }} />Last hour</label>
+    </div>
+    <select name="area" class="select select-sm w-auto" aria-label="Where">
+      <option value="">Anywhere in the app</option>
+      {% for area in areas %}
+      <option value="{{ area }}" {{ 'selected' if selected_area == area else '' }}>{{ area[0]|upper }}{{ area[1:] }}</option>
+      {% endfor %}
+    </select>
+  </form>
+
+  <div class="mt-5">
+    {% for problem in problems %}
+    {% set error = latest.get(problem.latest_id) %}
+    <section class="problem">
+      <div class="min-w-0">
+        <h2 class="text-lg font-semibold wrap-anywhere">{{ problem.title }}</h2>
+        <p title="{{ problem.last|localtime }}">
+          <span class="{{ 'font-semibold text-error' if problem.recent else '' }}">Last seen {{ problem.last|timeago }}</span>
+        </p>
+        <p class="text-sm text-base-content/70">
+          {% if problem.times == 1 %}Once in {{ problem.area }}{% else %}{{ problem.times }} times in {{ problem.area }}, within {{ problem.span }}{% endif %}
+        </p>
+      </div>
+      {% set counts = problem.per_day.values()|list %}
+      <div role="img" aria-label="Times per day, oldest first: {{ counts|join(', ') }}">
+        <div class="problem-week">
+          {% for day, times in problem.per_day.items() %}
+          <i title="{{ day.strftime('%A') }}: {{ times }}" style="height: {{ [8, times * 100 // counts|max]|max if times else 0 }}%"></i>
+          {% endfor %}
+        </div>
+        <div class="flex justify-between text-xs text-base-content/70" aria-hidden="true">
+          <span>{{ (problem.per_day|list)[0].strftime("%a") }}</span><span>today</span>
+        </div>
+      </div>
+      {% if error %}
+      <details class="problem-details">
+        <summary class="link link-primary w-fit text-sm">Details</summary>
+        <p class="mt-2 text-sm">
+          The latest one, {{ error.created_at|localtime }}{{ ", " ~ error.user.username if error.user else "" }}{% if error.method %}, <code class="wrap-anywhere">{{ error.method }} {{ error.path }}</code>{% endif %}
+        </p>
+        <pre class="mt-2 max-h-80 overflow-auto rounded-lg bg-base-200 p-3 text-xs whitespace-pre-wrap wrap-anywhere">{{ error.message }}{% if error.traceback %}
+
+{{ "..." if error.traceback|length > traceback_tail else "" }}{{ error.traceback[-traceback_tail:] }}{% endif %}</pre>
+        <p class="mt-2 flex flex-wrap gap-x-5 text-sm">
+          <a class="link link-primary" href="{{ url_for('logs.error_detail', error_id=error.id) }}">Open it, to copy or share</a>
+          <a class="link link-primary" href="{{ url_for('logs.view_every_error', source=problem.source) }}">Every error from {{ problem.source }}</a>
+        </p>
+      </details>
+      {% endif %}
+    </section>
+    {% else %}
+    <p class="border-t border-base-300 py-6">
+      {% if selected_area or only_recent %}No problems match. <a class="link link-primary" href="{{ url_for('logs.view_error_logs') }}">Clear the filters</a>
+      {% else %}Nothing has gone wrong this week.{% endif %}
+    </p>
+    {% endfor %}
+  </div>
+  <p class="border-t border-base-300 pt-4 text-sm">
+    {% if left_out %}{{ left_out }} more problems aren't shown.{% endif %}
+    {% if kept_days and kept_days < 7 %}Errors older than {{ kept_days }} day{{ '' if kept_days == 1 else 's' }} are deleted, as set in Configuration.{% endif %}
+    <a class="link link-primary" href="{{ url_for('logs.view_every_error') }}">Every error, one by one</a>
+  </p>
+</div>
+{% endblock %}

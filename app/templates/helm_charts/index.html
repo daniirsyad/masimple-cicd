@@ -2,7 +2,7 @@
 MASIMPLE CICD{% endblock %} {% block content %}
 {% set can_manage = current_user.has_permission("deployment_manifest.manage") %}
 <div class="flex flex-wrap items-center justify-between gap-2">
-  <h1 class="text-2xl font-bold">Helm Charts</h1>
+  <h1 class="font-display text-3xl font-bold tracking-tight">Helm Charts</h1>
   {% if can_manage %}
   <div class="flex gap-2">
     <button type="button" class="btn btn-sm" onclick="document.getElementById('upload-chart-modal').showModal()">

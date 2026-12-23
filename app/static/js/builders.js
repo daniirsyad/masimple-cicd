@@ -544,17 +544,17 @@ onPageReady(() => {
 
     function buildBusySkeleton() {
       statusEl.innerHTML = `
-        <div class="flex items-center gap-2 text-sm">
-          <span class="loading loading-spinner loading-sm text-warning"></span>
+        <div class="flex items-center gap-2">
+          <span class="loading loading-spinner loading-xs"></span>
           <span>
-            Building <strong id="builder-status-name"></strong> for batch <code id="builder-status-batch"></code>
+            Building <strong id="builder-status-name"></strong> <span id="builder-status-batch"></span>,
+            <span id="builder-status-progress"></span>
           </span>
         </div>
-        <div class="mt-2 flex items-center gap-2">
-          <progress id="builder-status-progress-bar" class="progress progress-warning w-full"></progress>
-          <span id="builder-status-progress" class="whitespace-nowrap text-xs text-base-content/60"></span>
-        </div>
-        <pre id="builder-status-log" class="mt-2 h-40 min-h-20 resize-y overflow-auto rounded-sm bg-base-300 p-2 text-xs whitespace-pre-wrap"></pre>
+        <details class="mt-1">
+          <summary class="w-fit cursor-pointer text-sm">Show the log</summary>
+          <pre id="builder-status-log" class="mt-2 h-56 min-h-20 resize-y overflow-auto rounded-lg bg-base-200 p-3 text-xs whitespace-pre-wrap"></pre>
+        </details>
       `;
     }
 
@@ -572,8 +572,7 @@ onPageReady(() => {
               return;
             }
             if (wasBusy !== false) {
-              statusEl.innerHTML =
-                '<span class="text-sm text-base-content/60">Idle — no build running.</span>';
+              statusEl.textContent = "Nothing is building.";
             }
             wasBusy = false;
             return;
@@ -587,10 +586,7 @@ onPageReady(() => {
           document.getElementById("builder-status-name").textContent = running.builder;
           document.getElementById("builder-status-batch").textContent = running.batch_version;
           document.getElementById("builder-status-progress").textContent =
-            `${progress.finished} of ${progress.total} built`;
-          const progressBar = document.getElementById("builder-status-progress-bar");
-          progressBar.value = progress.finished;
-          progressBar.max = progress.total;
+            `${progress.finished} of ${progress.total} images done`;
 
           const logEl = document.getElementById("builder-status-log");
           logEl.textContent = running.log_tail || "";

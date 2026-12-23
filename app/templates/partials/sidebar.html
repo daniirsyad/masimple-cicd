@@ -47,7 +47,7 @@
             <details name="sidebar-accordion" class="lg:is-drawer-close:overflow-visible" {{ 'open data-sidebar-current' if item.has_active_child else '' }}>
               <summary
                 data-tip="{{ item.label }}"
-                class="flex items-center gap-2 lg:is-drawer-close:tooltip lg:is-drawer-close:tooltip-right lg:is-drawer-close:after:hidden {{ 'font-semibold text-primary lg:is-drawer-close:bg-neutral lg:is-drawer-close:text-neutral-content' if item.has_active_child else '' }}"
+                class="flex items-center gap-2 lg:is-drawer-close:tooltip lg:is-drawer-close:tooltip-right lg:is-drawer-close:after:hidden {{ 'font-semibold text-primary lg:is-drawer-close:bg-primary/25' if item.has_active_child else '' }}"
               >
                 {{ item_icon(item) }}
                 <span class="sidebar-label whitespace-nowrap lg:is-drawer-close:hidden">{{ item.label }}</span>
@@ -57,7 +57,7 @@
                   <li>
                     <a
                       href="{{ child.url }}"
-                      class="flex items-center gap-2 {{ 'menu-active border-l-2 border-primary font-medium' if child.active else '' }}"
+                      class="flex items-center gap-2 {{ 'menu-active font-semibold' if child.active else '' }}"
                     >
                       {{ item_icon(child) }}
                       <span class="sidebar-label">{{ child.label }}</span>
@@ -72,7 +72,7 @@
             <a
               href="{{ item.url }}"
               data-tip="{{ item.label }}"
-              class="flex items-center gap-2 lg:is-drawer-close:tooltip lg:is-drawer-close:tooltip-right {{ 'menu-active border-l-2 border-primary font-medium' if item.active else '' }}"
+              class="flex items-center gap-2 lg:is-drawer-close:tooltip lg:is-drawer-close:tooltip-right {{ 'menu-active font-semibold' if item.active else '' }}"
             >
               {{ item_icon(item) }}
               <span class="sidebar-label whitespace-nowrap lg:is-drawer-close:hidden">{{ item.label }}</span>

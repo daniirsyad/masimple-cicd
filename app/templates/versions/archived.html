@@ -1,7 +1,7 @@
 {% extends "base.html" %} {% from "partials/_macros.html" import archived_row %} {% block title %}Archived Versions -
 MASIMPLE CICD{% endblock %} {% block content %}
 <div class="flex flex-wrap items-center justify-between gap-2">
-  <h1 class="text-2xl font-bold">Archived Versions</h1>
+  <h1 class="font-display text-3xl font-bold tracking-tight">Archived Versions</h1>
   <a class="btn btn-sm" href="{{ url_for('versions.list_versions') }}">Back to Versions</a>
 </div>
 <p class="mt-2 text-sm text-base-content/60">

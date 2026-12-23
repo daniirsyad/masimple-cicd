@@ -51,7 +51,7 @@ def _manifests():
     return DeploymentManifest.query.filter(DeploymentManifest.id.in_(ids)).order_by(DeploymentManifest.name).all()
 
 
-def _live():
+def build_live():
     """What the builder is doing now, plus a snapshot of everything that
     changes this page: js/history-live.js polls it and refreshes on a change."""
     running = ImageBuild.query.filter_by(status="running").options(undefer(ImageBuild.build_log)).first()
@@ -256,14 +256,14 @@ def index():
         running = what_runs(version.id)
         context = _releases(version, running, _flags(running), show)
     return render_template(
-        "releases/index.html", apps=apps, version=version, live=_live(), show=show, step=SHOW_STEP, **context
+        "releases/index.html", apps=apps, version=version, live=build_live(), show=show, step=SHOW_STEP, **context
     )
 
 
 @releases_bp.route("/status")
 @permission_required("image.view")
 def status():
-    return _live()
+    return build_live()
 
 
 @releases_bp.route("/builds/<uuid:image_id>/log")

@@ -43,6 +43,21 @@
     else location.reload();
   };
 
+  // <form data-filters>: applies as soon as a filter is chosen, the search on
+  // Enter. A `when` of "dates" only reveals the form's [data-dates] fields.
+  document.addEventListener("change", (event) => {
+    const filters = event.target.closest("form[data-filters]");
+    if (!filters) return;
+    if (event.target.name === "when") {
+      const fields = filters.querySelector("[data-dates]");
+      const dates = event.target.value === "dates";
+      if (fields) fields.hidden = !dates;
+      if (dates) return;
+      fields?.querySelectorAll("input").forEach((input) => (input.value = ""));
+    }
+    if (event.target.type !== "search") filters.requestSubmit();
+  });
+
   const isPageSwap = (event) => event.detail.target === document.body;
 
   // A late response must not replace the page someone has since moved to

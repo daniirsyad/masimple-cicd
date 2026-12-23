@@ -1,14 +1,13 @@
-from flask import jsonify, render_template, request
+from flask import render_template, request
 from sqlalchemy.orm import joinedload, selectinload
 
 from app.blueprints.images import images_bp
+from app.blueprints.releases.routes import build_live
 from app.models import BuildBatch, ImageBuild
 from app.services.build.history import commit_ranges_for_images
-from app.services.build.worker import get_batch_progress, get_engine_status
 from app.utils.decorators import permission_required
 
 PER_PAGE = 20
-LOG_TAIL_LINES = 100
 
 BATCH_STATUS_CHOICES = ("queued", "running", "success", "partial_failure", "failed")
 
@@ -28,12 +27,6 @@ def _registry_link(image):
         repository = image.image_tag.rsplit(":", 1)[0]
         return f"https://hub.docker.com/r/{repository}"
     return None
-
-
-def _log_tail(log_text, max_lines=LOG_TAIL_LINES):
-    if not log_text:
-        return ""
-    return "\n".join(log_text.splitlines()[-max_lines:])
 
 
 @images_bp.route("/")
@@ -71,6 +64,7 @@ def list_images():
 
     return render_template(
         "images/list.html",
+        live=build_live(),
         pagination=pagination,
         batches=pagination.items,
         images_by_batch=images_by_batch,
@@ -80,34 +74,3 @@ def list_images():
         registry_links=registry_links,
         commit_ranges=commit_ranges,
     )
-
-
-@images_bp.route("/status")
-@permission_required("image.view")
-def status():
-    engine_status = get_engine_status()
-    running = engine_status["running"]
-
-    running_payload = None
-    if running is not None:
-        running_payload = {
-            "batch_id": str(running.batch_id),
-            "full_version_string": running.batch.full_version_string,
-            "builder": running.builder_label,
-            "log_tail": _log_tail(running.build_log),
-            "progress": get_batch_progress(running.batch_id),
-        }
-
-    queue = [
-        {
-            "batch_id": str(build.batch_id),
-            # Not yet assigned — the Version bump only happens once the
-            # worker actually claims a batch's first image (see worker.py).
-            "full_version_string": build.batch.full_version_string or "pending",
-            "builder": build.builder_label,
-            "position": index + 1,
-        }
-        for index, build in enumerate(engine_status["queued"])
-    ]
-
-    return jsonify({"busy": engine_status["busy"], "running": running_payload, "queue": queue})

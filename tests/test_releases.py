@@ -317,3 +317,20 @@ def test_build_log(perm_client, shop):
     image = ImageBuild.query.first()
     response = perm_client(*VIEW).get(f"/releases/builds/{image.id}/log")
     assert response.mimetype == "text/plain" and b"no space left" in response.data
+
+
+def test_home_shows_what_runs_where(perm_client, shop):
+    home = _text(perm_client(*MOVE).get("/"))
+    assert "What's running App production staging checkout 1.0.0 2 behind 1.0.2" in home
+
+
+def test_home_names_only_servers_the_viewer_may_see(perm_client, shop):
+    page = perm_client(*VIEW).get("/").get_data(as_text=True)
+    assert "What's running" not in page and "production" not in page
+
+
+def test_home_says_when_a_version_is_kept(perm_client, shop):
+    binding = DeploymentManifestVersionBinding.query.filter_by(manifest_id=_id("api-production")).one()
+    binding.pinned_image_build_id = ImageBuild.query.filter_by(image_tag="shop/api:DEV.1.0.0.1").one().id
+    db.session.commit()
+    assert "1.0.0 kept here" in _text(perm_client(*MOVE).get("/"))

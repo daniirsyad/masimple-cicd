@@ -1,64 +1,24 @@
 {% extends "base.html" %} {% block title %}Error Logs - MASIMPLE CICD{% endblock %}
 {% block content %}
-<h1 class="text-2xl font-bold">Error Logs</h1>
+<a class="link link-primary text-sm" href="{{ url_for('logs.view_error_logs') }}">Back to the problems</a>
+<h1 class="font-display text-3xl font-bold tracking-tight">{{ "One error" if single_error_view else "Every error" }}</h1>
 
-<div role="tablist" class="tabs tabs-box mt-4 w-fit">
-  <a role="tab" href="{{ url_for('logs.view_logs') }}" class="tab">Activity</a>
-  <a role="tab" class="tab tab-active">Errors</a>
-</div>
-
-{% if single_error_view %}
-<div class="alert mt-4 text-sm">
-  <span>
-    Viewing one linked error.
-    <a href="{{ url_for('logs.view_error_logs') }}" class="link link-primary">View all Error Logs →</a>
+{% if not single_error_view %} {% set has_filters = selected_source or date_from or date_to %}
+<form method="get" class="mt-5 flex flex-wrap items-center gap-2.5" data-filters>
+  <select name="source" class="select select-sm w-auto" aria-label="Where">
+    <option value="">Anywhere in the app</option>
+    {% for option in sources %}
+    <option value="{{ option }}" {{ 'selected' if selected_source == option else '' }}>{{ option }}</option>
+    {% endfor %}
+  </select>
+  <span class="flex items-center gap-2">
+    <input type="date" name="date_from" value="{{ date_from }}" class="input input-sm w-auto" aria-label="From" />
+    to
+    <input type="date" name="date_to" value="{{ date_to }}" class="input input-sm w-auto" aria-label="To" />
   </span>
-</div>
-{% else %} {% set has_filters = selected_source or date_from or date_to %}
-<div class="card mt-4 bg-base-100 shadow-xs">
-  <div class="card-body p-4">
-    <h2 class="card-title text-base">
-      Filters
-      {% if has_filters %}<span class="badge badge-primary badge-sm">Active</span>{% endif %}
-    </h2>
-    <form method="get" class="mt-2 flex flex-wrap items-end gap-3">
-      <div>
-        <label class="label text-sm">Source</label>
-        <select name="source" class="select select-sm">
-          <option value="">All</option>
-          {% for source_option in sources %}
-          <option value="{{ source_option }}" {{ 'selected' if selected_source == source_option else '' }}>
-            {{ source_option }}
-          </option>
-          {% endfor %}
-        </select>
-      </div>
+  {% if has_filters %}<a href="{{ url_for('logs.view_every_error') }}" class="link link-primary text-sm">Clear the filters</a>{% endif %}
+</form>
 
-      <div>
-        <label class="label text-sm">From</label>
-        <input
-          type="date"
-          name="date_from"
-          value="{{ date_from }}"
-          class="input input-sm"
-        />
-      </div>
-
-      <div>
-        <label class="label text-sm">To</label>
-        <input
-          type="date"
-          name="date_to"
-          value="{{ date_to }}"
-          class="input input-sm"
-        />
-      </div>
-
-      <button type="submit" class="btn btn-primary btn-sm">Filter</button>
-      <a href="{{ url_for('logs.view_error_logs') }}" class="btn btn-ghost btn-sm">Reset</a>
-    </form>
-  </div>
-</div>
 {% endif %}
 
 <div class="mt-4 overflow-x-auto">
@@ -218,7 +178,7 @@
 <div class="join mt-4">
   {% for page_num in pagination.iter_pages() %} {% if page_num %}
   <a
-    href="{{ url_for('logs.view_error_logs', page=page_num, source=selected_source, date_from=date_from, date_to=date_to) }}"
+    href="{{ url_for('logs.view_every_error', page=page_num, source=selected_source, date_from=date_from, date_to=date_to) }}"
     class="join-item btn btn-sm {{ 'btn-active' if page_num == pagination.page else '' }}"
   >
     {{ page_num }}

@@ -67,18 +67,6 @@ onPageReady(() => {
       .catch(() => {});
   }, 3000);
 
-  // Filters apply as soon as one is chosen; the search on Enter.
-  const filters = main.querySelector("[data-filters]");
-  filters?.addEventListener("change", (event) => {
-    if (event.target.name === "when") {
-      const dates = event.target.value === "dates";
-      filters.querySelector("[data-dates]").hidden = !dates;
-      if (dates) return;
-      filters.querySelectorAll("[type=date]").forEach((input) => (input.value = ""));
-    }
-    if (event.target.type !== "search") filters.requestSubmit();
-  });
-
   // Releases: the confirm dialog opens at once, and htmx fills it.
   const dialog = document.getElementById("move-dialog");
   main.querySelectorAll("[data-move]").forEach((button) =>

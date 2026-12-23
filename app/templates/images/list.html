@@ -1,40 +1,20 @@
-{% extends "base.html" %} {% block title %}Images -
+{% extends "base.html" %} {% from "partials/_macros.html" import live_line %}
+{% block title %}Images -
 MASIMPLE CICD{% endblock %} {% block content %}
 {% if current_user.has_permission("image.view") %}<a class="link link-primary text-sm" href="{{ url_for('releases.index') }}">Back to Releases</a>{% endif %}
-<h1 class="text-2xl font-bold">Images</h1>
+<h1 class="font-display text-3xl font-bold tracking-tight">Images</h1>
 
-<div class="card mt-4 bg-base-100 shadow-xs">
-  <div class="card-body p-4">
-    <h2 class="card-title text-base">Build Status</h2>
-    <div id="images-status-content" class="mt-2">
-      <span class="text-sm text-base-content/60">Loading...</span>
-    </div>
-  </div>
-</div>
+{{ live_line(live, url_for("releases.status")) }}
 
-<div class="card mt-4 bg-base-100 shadow-xs">
-  <div class="card-body p-4">
-    <h2 class="card-title text-base">
-      Filters
-      {% if selected_status %}<span class="badge badge-primary badge-sm">Active</span>{% endif %}
-    </h2>
-    <form method="get" class="mt-2 flex flex-wrap items-end gap-3">
-      <div>
-        <label class="label text-sm">Status</label>
-        <select name="status" class="select select-sm">
-          <option value="">All</option>
-          {% for choice in status_choices %}
-          <option value="{{ choice }}" {{ 'selected' if selected_status == choice else '' }}>
-            {{ choice }}
-          </option>
-          {% endfor %}
-        </select>
-      </div>
-      <button type="submit" class="btn btn-primary btn-sm">Filter</button>
-      <a href="{{ url_for('images.list_images') }}" class="btn btn-ghost btn-sm">Reset</a>
-    </form>
-  </div>
-</div>
+<form method="get" class="mt-5 flex flex-wrap items-center gap-2.5" data-filters>
+  <select name="status" class="select select-sm w-auto" aria-label="Status">
+    <option value="">Any result</option>
+    {% for choice in status_choices %}
+    <option value="{{ choice }}" {{ 'selected' if selected_status == choice else '' }}>{{ choice|status_word }}</option>
+    {% endfor %}
+  </select>
+  {% if selected_status %}<a href="{{ url_for('images.list_images') }}" class="link link-primary text-sm">Clear the filters</a>{% endif %}
+</form>
 
 <div class="mt-4 flex flex-col gap-4">
   {% for batch in batches %} {% set doc = batch.documentation %}
@@ -173,5 +153,5 @@ MASIMPLE CICD{% endblock %} {% block content %}
 </div>
 {% endif %}
 
-<script src="{{ url_for('static', filename='js/images-status.js') }}"></script>
+<script src="{{ url_for('static', filename='js/history-live.js') }}"></script>
 {% endblock %}

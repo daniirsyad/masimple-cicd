@@ -1,19 +1,22 @@
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from flask import render_template
 from flask_login import current_user, login_required
-from sqlalchemy.orm import joinedload
+from sqlalchemy.orm import joinedload, selectinload
 
+from app.blueprints.logs.problems import recent_problems
 from app.blueprints.main import main_bp
 from app.extensions import db
-from app.models import ActivityLog, BuildBatch, DeploymentExecution, ErrorLog, ImageBuild
+from app.models import ActivityLog, BuildBatch, DeploymentExecution, ImageBuild, VersionDocumentation
 from app.services.build.worker import get_engine_status
+from app.services.deployment.releases import app_choices, what_runs
+from app.services.deployment.resolver import short_version
 from app.services.deployment.worker import get_engine_status as get_deployment_engine_status
 from app.services.workflow.worker import awaiting_review_step_runs_for
 from app.utils.timezone import to_local
 
 RECENT_LIMIT = 5
-RECENT_ERRORS_DAYS = 7
+RUNNING_APPS = 10  # the latest built
 DEPLOY_VERBS = {"stop": "Stopping", "restart": "Restarting"}
 
 
@@ -63,6 +66,39 @@ def _deploy_lane():
     }
 
 
+def _whats_running():
+    """{"servers", "apps"}: the version of each app on each server, only for
+    the manifests and servers the viewer may see."""
+    apps = app_choices()[:RUNNING_APPS]
+    running = what_runs(*(app.id for app in apps))
+    servers: dict = {}
+    spots: dict = {}
+    for part in running.parts:
+        if part.server.is_accessible_to(current_user) and part.manifest.is_accessible_to(current_user):
+            servers[part.server.id] = part.server.name
+            spots.setdefault((part.build.version_id, part.server.id), []).append(part)
+    cells = {}
+    for key, parts in spots.items():
+        # Several images: the newest one's version, and how far behind the oldest is.
+        newest = max(parts, key=lambda part: part.build.created_at)
+        behind = max(running.behind(part) for part in parts)
+        note = f"{behind} behind" if behind else ""
+        if behind and any(part.binding is not None and part.binding.pinned_image_build_id for part in parts):
+            note = "kept here"
+        if any(part.execution.live_status == "missing" for part in parts):
+            note = "not found on the cluster"
+        cells[key] = {"version": short_version(newest.build.image_tag), "note": note}
+    ordered = sorted(servers, key=lambda server_id: servers[server_id])
+    return {
+        "servers": [servers[server_id] for server_id in ordered],
+        "apps": [
+            {"id": app.id, "name": app.name, "cells": [cells.get((app.id, server_id)) for server_id in ordered]}
+            for app in apps
+            if any((app.id, server_id) in cells for server_id in ordered)
+        ],
+    }
+
+
 @main_bp.route("/")
 @login_required
 def index():
@@ -71,14 +107,18 @@ def index():
     recent_batches = None
     if can("image.view"):
         recent_batches = (
-            BuildBatch.query.options(joinedload(BuildBatch.requester), joinedload(BuildBatch.version))
+            BuildBatch.query.options(
+                joinedload(BuildBatch.requester),
+                joinedload(BuildBatch.version),
+                selectinload(BuildBatch.documentation).selectinload(VersionDocumentation.objects),
+            )
             .order_by(BuildBatch.created_at.desc())
             .limit(RECENT_LIMIT)
             .all()
         )
 
     recent_logs = None
-    errors_count, last_error_at = 0, None
+    problems = []
     if can("logs.view"):
         recent_logs = (
             ActivityLog.query.options(joinedload(ActivityLog.user))
@@ -86,19 +126,14 @@ def index():
             .limit(RECENT_LIMIT)
             .all()
         )
-        errors_count, last_error_at = (
-            db.session.query(db.func.count(ErrorLog.id), db.func.max(ErrorLog.created_at))
-            .filter(ErrorLog.created_at >= datetime.utcnow() - timedelta(days=RECENT_ERRORS_DAYS))
-            .one()
-        )
+        problems = recent_problems()
 
     return render_template(
         "main/index.html",
         greeting=_greeting(),
         awaiting_review_step_runs=awaiting_review_step_runs_for(current_user),
-        errors_count=errors_count,
-        last_error_at=last_error_at,
-        recent_errors_days=RECENT_ERRORS_DAYS,
+        problems=problems,
+        running=_whats_running() if can("image.view") else None,
         build_lane=_build_lane() if can("builder.view") else None,
         deploy_lane=_deploy_lane() if can("deployment_run.view") else None,
         recent_batches=recent_batches,

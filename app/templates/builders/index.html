@@ -9,7 +9,7 @@ MASIMPLE CICD{% endblock %} {% block content %}
   {{ group_name_suggestions | tojson }}
 </script>
 <div class="flex flex-wrap items-center justify-between gap-2">
-  <h1 class="text-2xl font-bold">Builders</h1>
+  <h1 class="font-display text-3xl font-bold tracking-tight">Builders</h1>
   <div class="flex gap-2">
     <a class="btn btn-sm" href="{{ url_for('builders.archived') }}">Archived</a>
     {% if current_user.has_permission("builder.manage") %}
@@ -24,39 +24,17 @@ MASIMPLE CICD{% endblock %} {% block content %}
   </div>
 </div>
 
-<div class="card mt-4 bg-base-100 shadow-xs">
-  <div class="card-body p-4">
-    <h2 class="card-title text-base">Build Status</h2>
-    <div id="builder-status-content" class="mt-2">
-      <span class="text-sm text-base-content/60">Loading...</span>
-    </div>
-  </div>
-</div>
+<div id="builder-status-content" class="mt-1.5 text-base-content/80">Nothing is building.</div>
 
-<div class="card mt-4 bg-base-100 shadow-xs">
-  <div class="card-body p-4">
-    <h2 class="card-title text-base">
-      Filters
-      {% if selected_version_id %}<span class="badge badge-primary badge-sm">Active</span>{% endif %}
-    </h2>
-    <form method="get" class="mt-2 flex items-end gap-3">
-      <div>
-        <label class="label text-sm">Version</label>
-        <select name="version_id" class="select select-sm" onchange="this.form.requestSubmit()">
-          <option value="">All</option>
-          {% for version in versions %}
-          <option value="{{ version.id }}" {{ 'selected' if selected_version_id == version.id|string else '' }}>
-            {{ version.name }}
-          </option>
-          {% endfor %}
-        </select>
-      </div>
-      {% if selected_version_id %}
-      <a href="{{ url_for('builders.index') }}" class="btn btn-ghost btn-sm">Reset</a>
-      {% endif %}
-    </form>
-  </div>
-</div>
+<form method="get" class="mt-5 flex flex-wrap items-center gap-2.5" data-filters>
+  <select name="version_id" class="select select-sm w-auto" aria-label="Version">
+    <option value="">Any version</option>
+    {% for version in versions %}
+    <option value="{{ version.id }}" {{ 'selected' if selected_version_id == version.id|string else '' }}>{{ version.name }}</option>
+    {% endfor %}
+  </select>
+  {% if selected_version_id %}<a href="{{ url_for('builders.index') }}" class="link link-primary text-sm">Clear the filters</a>{% endif %}
+</form>
 
 {% macro builder_row(builder, show_build_button=True, show_version=True) %}
 {% set last = last_builds.get(builder.id) %}

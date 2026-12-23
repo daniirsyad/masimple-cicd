@@ -1,23 +1,15 @@
 {% extends "base.html" %}
-{% from "partials/_layers.html" import queue_stack %}
 {% block title %}Home - MASIMPLE CICD{% endblock %}
 
 {% macro lane(state, url, idle, last_word) %}
-<a href="{{ url }}" class="flex min-w-0 flex-1 basis-80 items-center gap-5 rounded-[1.25rem] px-5 py-5 transition-colors hover:bg-black/15 sm:px-7">
-  {{ queue_stack(state.running, state.queued) }}
-  <span class="min-w-0">
-    <span class="block break-words font-display text-xl font-semibold leading-tight sm:text-2xl">
-      {{- state.title or ("Starting soon" if state.queued else idle) -}}
-    </span>
-    <span class="mt-1 block text-white/85">
-      {%- if state.running or state.queued -%}
-      {{ [state.detail, state.queued ~ " in the queue" if state.queued else none]|select|join(", ") }}
-      {%- elif state.last_finished -%}
-      Last {{ last_word }} finished {{ state.last_finished|timeago }}
-      {%- else -%}
-      No {{ last_word }}s yet
-      {%- endif -%}
-    </span>
+<a href="{{ url }}" class="flex items-center gap-2 hover:underline underline-offset-4">
+  {% if state.running %}<span class="loading loading-spinner loading-xs shrink-0" aria-hidden="true"></span>{% endif %}
+  <span class="wrap-anywhere">
+    {%- if state.running or state.queued -%}
+    {{ [state.title or "Starting soon", state.detail, state.queued ~ " in the queue" if state.queued else none]|select|join(", ") }}
+    {%- else -%}
+    {{ idle }}{{ ", last " ~ last_word ~ " finished " ~ state.last_finished|timeago if state.last_finished else "" }}
+    {%- endif -%}
   </span>
 </a>
 {% endmacro %}
@@ -31,7 +23,7 @@
       <h1 class="break-words font-display text-3xl font-bold tracking-tight sm:text-4xl">
         {{ greeting }}, {{ current_user.full_name or current_user.username }}
       </h1>
-      {% if (can_review or can_see_logs) and not awaiting_review_step_runs and not errors_count %}
+      {% if (can_review or can_see_logs) and not awaiting_review_step_runs and not problems %}
       <p class="mt-1 text-lg text-base-content/70">All clear. Nothing needs you right now.</p>
       {% endif %}
     </div>
@@ -48,7 +40,7 @@
     </div>
   </div>
 
-  {% if awaiting_review_step_runs or errors_count %}
+  {% if awaiting_review_step_runs or problems %}
   <section aria-label="Needs your attention" class="flex flex-col gap-2.5">
     {% if awaiting_review_step_runs %}
     {% set count = awaiting_review_step_runs|length %}
@@ -60,11 +52,11 @@
       <a class="btn btn-outline h-11 rounded-lg" href="{{ url_for('workflows.review_queue') }}">Review builds</a>
     </div>
     {% endif %}
-    {% if errors_count %}
+    {% if problems %}
     <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-error/15 py-3 pl-4 pr-3">
       <div class="min-w-0">
-        <p class="font-semibold">{{ errors_count }} error{{ '' if errors_count == 1 else 's' }} in the last {{ recent_errors_days }} days</p>
-        <p>Latest was {{ last_error_at|timeago }}</p>
+        <p class="font-semibold wrap-anywhere">{{ problems[0].title }}</p>
+        <p>Seen {{ problems[0].last|timeago }}, {{ problems[0].times }} time{{ '' if problems[0].times == 1 else 's' }} this week{% if problems|length > 1 %}. {{ problems|length - 1 }} other problem{{ '' if problems|length == 2 else 's' }} too{% endif %}</p>
       </div>
       <a class="btn btn-outline h-11 rounded-lg" href="{{ url_for('logs.view_error_logs') }}">See errors</a>
     </div>
@@ -72,10 +64,43 @@
   </section>
   {% endif %}
 
-  {% if build_lane or deploy_lane %}
-  <section aria-label="Right now" class="flex flex-wrap rounded-[1.25rem] now-panel">
-    {% if build_lane %}{{ lane(build_lane, url_for("builders.index"), "Nothing is building", "build") }}{% endif %}
-    {% if deploy_lane %}{{ lane(deploy_lane, url_for("deployment_runs.index"), "Nothing is deploying", "deploy") }}{% endif %}
+  {% set has_running = running and running.apps %}
+  {% if has_running or build_lane or deploy_lane %}
+  <section aria-label="Right now" class="now-panel rounded-[1.25rem] px-5 py-5 sm:px-7">
+    {% if has_running %}
+    <h2 class="font-display text-2xl font-semibold">What's running</h2>
+    <div class="mt-2 overflow-x-auto">
+      <table class="w-full text-left">
+        <thead>
+          <tr>
+            <th scope="col"><span class="sr-only">App</span></th>
+            {% for server in running.servers %}<th scope="col" class="py-2 pr-4 font-medium">{{ server }}</th> {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for app in running.apps %}
+          <tr class="border-t border-white/20 align-baseline">
+            <th scope="row" class="py-2.5 pr-4 text-lg font-semibold">
+              <a class="hover:underline underline-offset-4" href="{{ url_for('releases.index', app=app.id) }}">{{ app.name }}</a>
+            </th>
+            {% for cell in app.cells %}
+            <td class="py-2.5 pr-4">
+              {% if cell %}<span class="mr-2 font-display text-2xl font-semibold">{{ cell.version }}</span> {% if cell.note %}<span class="now-late">{{ cell.note }}</span>{% endif %}
+              {% else %}<span class="text-white/80">not here</span>{% endif %}
+            </td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+    {% if build_lane or deploy_lane %}
+    <div class="flex flex-wrap gap-x-8 gap-y-1.5 {{ 'mt-1 border-t border-white/20 pt-3.5' if has_running else '' }}">
+      {% if build_lane %}{{ lane(build_lane, url_for("builders.index"), "Nothing is building", "build") }}{% endif %}
+      {% if deploy_lane %}{{ lane(deploy_lane, url_for("deployment_runs.index"), "Nothing is deploying", "deploy") }}{% endif %}
+    </div>
+    {% endif %}
   </section>
   {% endif %}
 
@@ -95,7 +120,8 @@
           <span class="mx-[3px] h-2.5 w-2.5 shrink-0 rounded-full {{ 'bg-success' if batch.status == 'success' else 'bg-error' if batch.status in ('failed', 'partial_failure') else 'bg-warning' }}" aria-hidden="true"></span>
           {% endif %}
           <div class="min-w-0 grow">
-            <p class="break-words font-semibold" title="{{ batch.full_version_string or '' }}">{{ batch.version_label }} {{ batch.short_version or "" }}</p>
+            {% set notes = batch.documentation.objects|map(attribute="name")|sort|join(", ") if batch.documentation else "" %}
+            <p class="break-words" title="{{ batch.full_version_string or '' }}"><a class="font-semibold hover:underline" href="{{ url_for('releases.index', app=batch.version_id) if batch.version_id else url_for('images.list_images') }}">{{ batch.version_label }} {{ batch.short_version or "" }}</a> {{ notes }}</p>
             <p class="text-sm text-base-content/70">{{ batch.status|status_word }}{% if batch.requester %}, by {{ batch.requester.username }}{% endif %}</p>
           </div>
           <span class="shrink-0 text-sm text-base-content/70" title="{{ batch.created_at|localtime }}">{{ batch.created_at|timeago }}</span>

@@ -1,7 +1,7 @@
 {% extends "base.html" %} {% from "partials/_macros.html" import delete_impact, more_menu, status_line %} {% block title %}Users - MASIMPLE CICD{% endblock %} {%
 block content %}
 <div class="flex flex-wrap items-center justify-between gap-2">
-  <h1 class="text-2xl font-bold">Users</h1>
+  <h1 class="font-display text-3xl font-bold tracking-tight">Users</h1>
   {% if current_user.has_permission("user.create") %}
   <button
     type="button"
@@ -14,42 +14,22 @@ block content %}
 </div>
 
 {% set has_filters = search or selected_role_id or selected_status %}
-<div class="card mt-4 bg-base-100 shadow-xs">
-  <div class="card-body p-4">
-    <h2 class="card-title text-base">
-      Filters
-      {% if has_filters %}<span class="badge badge-primary badge-sm">Active</span>{% endif %}
-    </h2>
-    <form method="get" class="mt-2 flex flex-wrap items-end gap-2">
-      <input
-        type="text"
-        name="q"
-        value="{{ search }}"
-        placeholder="Search username"
-        class="input input-sm"
-      />
-      <select name="role_id" class="select select-sm">
-        <option value="">All roles</option>
-        {% for role in roles %}
-        <option value="{{ role.id }}" {{ 'selected' if selected_role_id == role.id|string else '' }}>
-          {{ role.name }}
-        </option>
-        {% endfor %}
-      </select>
-      <select name="status" class="select select-sm">
-        <option value="">All statuses</option>
-        <option value="active" {{ 'selected' if selected_status == 'active' else '' }}>
-          Active
-        </option>
-        <option value="inactive" {{ 'selected' if selected_status == 'inactive' else '' }}>
-          Inactive
-        </option>
-      </select>
-      <button type="submit" class="btn btn-sm btn-primary">Filter</button>
-      {% if has_filters %}<a href="{{ url_for('users.list_users') }}" class="btn btn-ghost btn-sm">Reset</a>{% endif %}
-    </form>
-  </div>
-</div>
+<form method="get" class="mt-5 flex flex-wrap items-center gap-2.5" data-filters>
+  <input type="search" name="q" value="{{ search }}" class="input input-sm w-full sm:w-80" placeholder="Search username" aria-label="Search username" autocomplete="off" />
+  <select name="role_id" class="select select-sm w-auto" aria-label="Role">
+    <option value="">Any role</option>
+    {% for role in roles %}
+    <option value="{{ role.id }}" {{ 'selected' if selected_role_id == role.id|string else '' }}>{{ role.name }}</option>
+    {% endfor %}
+  </select>
+  <select name="status" class="select select-sm w-auto" aria-label="Status">
+    <option value="">Active or not</option>
+    {% for value, label in [('active', 'Active'), ('inactive', 'Inactive')] %}
+    <option value="{{ value }}" {{ 'selected' if selected_status == value else '' }}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  {% if has_filters %}<a href="{{ url_for('users.list_users') }}" class="link link-primary text-sm">Clear the filters</a>{% endif %}
+</form>
 
 <div class="card mt-4 bg-base-100 shadow-xs">
   <div class="card-body p-4">

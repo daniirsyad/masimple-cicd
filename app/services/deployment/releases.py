@@ -46,6 +46,7 @@ class Build:
     builder_id: object
     image_tag: str
     created_at: object
+    version_id: object
 
 
 @dataclass
@@ -61,7 +62,7 @@ class Part:
 
 @dataclass
 class Running:
-    """An app's builds and where they run."""
+    """One or more apps' builds and where they run."""
     builds: dict = field(default_factory=dict)  # builder id -> [Build], newest first
     parts: list = field(default_factory=list)
 
@@ -75,23 +76,24 @@ class Running:
         return next((b for b in self.builds.get(builder_id, []) if b.created_at <= when), None)
 
 
-def _successful_builds(version_id):
+def _successful_builds(version_ids):
     # Dated by batch, so a batch's images count as one moment.
     # ponytail: reads every build of the app (6 small columns); add a limit if an app reaches many thousands.
     rows = (
         db.session.query(
-            ImageBuild.id, ImageBuild.batch_id, ImageBuild.builder_id, ImageBuild.image_tag, BuildBatch.created_at
+            ImageBuild.id, ImageBuild.batch_id, ImageBuild.builder_id, ImageBuild.image_tag, BuildBatch.created_at,
+            BuildBatch.version_id,
         )
         .join(BuildBatch, ImageBuild.batch_id == BuildBatch.id)
-        .filter(BuildBatch.version_id == version_id, ImageBuild.status == "success", ImageBuild.image_tag.isnot(None))
+        .filter(BuildBatch.version_id.in_(version_ids), ImageBuild.status == "success", ImageBuild.image_tag.isnot(None))
         .order_by(BuildBatch.created_at.desc(), ImageBuild.created_at.desc())
     )
     return [Build(*row) for row in rows]
 
 
-def what_runs(version_id):
-    """Running for one app. Same number of queries however many manifests and servers."""
-    builds = _successful_builds(version_id)
+def what_runs(*version_ids):
+    """Running for these apps. Same number of queries however many apps, manifests and servers."""
+    builds = _successful_builds(version_ids)
     result = Running()
     for build in builds:
         if build.builder_id is not None:

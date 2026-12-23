@@ -2,12 +2,17 @@ import uuid
 from datetime import datetime, timedelta
 
 from flask import render_template, request
+from sqlalchemy.orm import joinedload
 
 from app.blueprints.logs import logs_bp
+from app.blueprints.logs.problems import recent_problems
 from app.models import ActivityLog, ErrorLog, User
 from app.utils.decorators import permission_required
+from app.utils.system_config import get_system_config
 
 PER_PAGE = 20
+PROBLEMS_SHOWN = 50
+TRACEBACK_TAIL = 4000
 
 
 @logs_bp.route("/")
@@ -72,7 +77,41 @@ def view_logs():
 @logs_bp.route("/errors")
 @permission_required("logs.view")
 def view_error_logs():
-    query = ErrorLog.query
+    """The last week's errors, one entry per problem."""
+    problems = recent_problems()
+    areas = sorted({problem["area"] for problem in problems})
+    area = request.args.get("area") or ""
+    only_recent = request.args.get("when") == "hour"
+    recent = sum(problem["recent"] for problem in problems)
+    shown = [
+        problem for problem in problems
+        if (not area or problem["area"] == area) and (problem["recent"] or not only_recent)
+    ]
+    latest = {
+        error.id: error
+        for error in ErrorLog.query.options(joinedload(ErrorLog.user)).filter(
+            ErrorLog.id.in_([problem["latest_id"] for problem in shown[:PROBLEMS_SHOWN]])
+        )
+    }
+    return render_template(
+        "logs/problems.html",
+        problems=shown[:PROBLEMS_SHOWN],
+        left_out=max(0, len(shown) - PROBLEMS_SHOWN),
+        latest=latest,
+        recent=recent,
+        earlier=len(problems) - recent,
+        areas=areas,
+        selected_area=area,
+        only_recent=only_recent,
+        traceback_tail=TRACEBACK_TAIL,
+        kept_days=get_system_config().error_log_retention_days,
+    )
+
+
+@logs_bp.route("/errors/all")
+@permission_required("logs.view")
+def view_every_error():
+    query = ErrorLog.query.options(joinedload(ErrorLog.user))
 
     source = request.args.get("source") or ""
     if source:

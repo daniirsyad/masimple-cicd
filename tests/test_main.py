@@ -145,7 +145,7 @@ class TestHome:
             db.session.add(ErrorLog(source="test", message="boom"))
             db.session.commit()
         body = dashboard_client.get("/").data.decode()
-        assert "1 error in the last 7 days" in body
+        assert "Boom" in body and "1 time this week" in body
         assert "All clear" not in body
 
     def test_running_and_queued_builds_show_in_the_build_lane(self, dashboard_client, app):

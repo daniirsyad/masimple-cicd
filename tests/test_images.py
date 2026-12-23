@@ -147,9 +147,6 @@ class TestPermissionGating:
     def test_index_requires_permission(self, noperm_client):
         assert noperm_client.get("/images/").status_code == 403
 
-    def test_status_requires_permission(self, noperm_client):
-        assert noperm_client.get("/images/status").status_code == 403
-
 
 class TestListImages:
     def test_shows_a_deleted_builder_and_version_by_their_saved_names(self, image_client, app, base_entities):
@@ -167,7 +164,6 @@ class TestListImages:
         response = image_client.get("/images/")
         assert response.status_code == 200
         assert b"b1 (deleted)" in response.data
-        assert image_client.get("/images/status").status_code == 200
 
     def test_empty_state(self, image_client):
         response = image_client.get("/images/")
@@ -262,25 +258,11 @@ class TestListImages:
         assert f"/logs/errors/{error_log_id}".encode() not in response.data
 
 
-class TestStatusEndpoint:
-    def test_status_when_idle(self, image_client):
-        response = image_client.get("/images/status")
-        assert response.status_code == 200
-        data = response.get_json()
-        assert data["busy"] is False
-        assert data["running"] is None
-        assert data["queue"] == []
-
-    def test_status_with_a_running_batch(self, image_client, app, base_entities):
-        with app.app_context():
-            batch = _make_batch(base_entities, status="running")
-            _make_image_build(batch, base_entities, status="running")
-            db.session.commit()
-
-        response = image_client.get("/images/status")
-        assert response.status_code == 200
-        data = response.get_json()
-        assert data["busy"] is True
-        assert data["running"]["full_version_string"] == "DEV.0.0.1.010101010101"
-        assert data["running"]["builder"] == "b1"
-        assert data["running"]["progress"] == {"total": 1, "finished": 0, "succeeded": 0}
+def test_the_running_build_shows_in_one_line(image_client, app, base_entities):
+    assert b"Nothing is building." in image_client.get("/images/").data
+    with app.app_context():
+        batch = _make_batch(base_entities, status="running")
+        _make_image_build(batch, base_entities, status="running")
+        db.session.commit()
+    assert b"Building DEV svc 0.0.1" in image_client.get("/images/").data or b"Building svc 0.0.1" in image_client.get("/images/").data
+    assert image_client.get("/releases/status").get_json()["busy"] is True
