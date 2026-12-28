@@ -14,6 +14,11 @@ class GitProvider(ABC):
     """
 
     @abstractmethod
+    def origin(self, repo):
+        """The clone's (`git.Repo`) remote, using the token saved now. Every
+        fetch or pull goes through it, never through `repo.remote()`."""
+
+    @abstractmethod
     def list_repos(self):
         """Return the repos this connection's token can access, via the remote
         API — the only method that runs *before* a repo is registered/cloned.

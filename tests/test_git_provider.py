@@ -1,7 +1,7 @@
 import git
 import pytest
 
-from app.services.git.github import GitHubProvider
+from app.services.git.github import GitHubProvider, git_reason
 
 
 @pytest.fixture
@@ -232,6 +232,39 @@ class TestSyncRepo:
 
         with pytest.raises(RuntimeError):
             provider.sync_repo(local_path, "does-not-exist")
+
+
+class TestSavedToken:
+    def test_sync_uses_the_token_saved_now_not_the_clones(self, cloned_repo, monkeypatch):
+        local_path, default_branch, _commits, _other = cloned_repo
+        repo = git.Repo(local_path)
+        repo.remote().set_url("https://x-access-token:old@github.com/org/repo.git")
+        monkeypatch.setattr(git.Remote, "fetch", lambda self, **kwargs: None)
+        monkeypatch.setattr(git.Remote, "pull", lambda self, branch: None)
+
+        GitHubProvider(token="new").sync_repo(local_path, default_branch)
+
+        assert repo.remote().url == "https://x-access-token:new@github.com/org/repo.git"
+
+    def test_a_remote_that_is_not_https_is_left_alone(self, cloned_repo):
+        repo = git.Repo(cloned_repo[0])
+        before = repo.remote().url
+        assert GitHubProvider(token="new").origin(repo).url == before
+
+    def test_failure_says_gits_reason_without_the_token(self, cloned_repo, monkeypatch):
+        def refused(self, **kwargs):
+            raise git.GitCommandError(["git", "fetch"], 128, stderr=(
+                "remote: Invalid username or token.\n"
+                "fatal: Authentication failed for 'https://x-access-token:s3cret@github.com/org/repo.git/'"))
+
+        monkeypatch.setattr(git.Remote, "fetch", refused)
+        with pytest.raises(RuntimeError, match="Invalid username or token") as error:
+            GitHubProvider().sync_repo(cloned_repo[0], cloned_repo[1])
+        assert "s3cret" not in str(error.value)
+
+    def test_reason_hides_credentials_in_an_address(self):
+        exc = git.GitCommandError(["git"], 128, stderr="fatal: unable to access 'https://x-access-token:s3cret@github.com/a.git/': Could not resolve host")
+        assert git_reason(exc) == "unable to access 'https://github.com/a.git/': Could not resolve host"
 
 
 class TestSyncRepoSelfHeals:

@@ -1,4 +1,5 @@
 import os
+import re
 import shutil
 from datetime import datetime
 
@@ -9,6 +10,14 @@ from app.services.git.base import GitProvider
 
 DEFAULT_LOG_LIMIT = 20
 GITHUB_API_BASE_URL = "https://api.github.com"
+URL_CREDENTIALS = re.compile(r"(?<=://)[^/@\s]+@")
+
+
+def git_reason(exc):
+    """Why git failed, in its own words, without credentials: "" if it said nothing."""
+    # Its first complaint is the cause; the ones after it follow from it.
+    said = re.search(r"\b(?:remote|fatal|error): *(\S.*)", str(exc.stderr or ""))
+    return URL_CREDENTIALS.sub("", said.group(1).rstrip("' "))[:300] if said else ""
 
 
 class GitHubProvider(GitProvider):
@@ -24,6 +33,15 @@ class GitHubProvider(GitProvider):
         if not self.token or not repo_url.startswith("https://"):
             return repo_url
         return repo_url.replace("https://", f"https://x-access-token:{self.token}@", 1)
+
+    def origin(self, repo):
+        """The clone's remote, set to use the token saved now. The clone keeps
+        the one it was made with, which stops working once it's replaced."""
+        origin = repo.remote()
+        url = self._authenticated_url(URL_CREDENTIALS.sub("", origin.url))
+        if self.token and url != origin.url:
+            origin.set_url(url)
+        return origin
 
     def list_repos(self):
         if not self.token:
@@ -48,11 +66,11 @@ class GitHubProvider(GitProvider):
         clone_url = self._authenticated_url(f"https://github.com/{repo_name}.git")
         try:
             repo = git.Repo.clone_from(clone_url, local_path)
-        except git.GitCommandError:
+        except git.GitCommandError as exc:
             # GitPython's exception embeds the full command it ran, including
             # the authenticated URL — never let the token reach a log/UI.
             raise RuntimeError(
-                f"Failed to clone repository {repo_name!r}. Check the name, token, and network access."
+                f"Failed to clone repository {repo_name!r}. Check the name, token, and network access. {git_reason(exc)}".strip()
             ) from None
         return repo.active_branch.name
 
@@ -69,15 +87,15 @@ class GitHubProvider(GitProvider):
 
         repo = self._open_repo(local_path)
         try:
-            origin = repo.remote()
+            origin = self.origin(repo)
             origin.fetch()
             # DWIM: `git checkout <branch>` auto-creates a local tracking
             # branch from origin/<branch> the first time it's asked for.
             repo.git.checkout(branch)
             origin.pull(branch)
-        except git.GitCommandError:
+        except git.GitCommandError as exc:
             raise RuntimeError(
-                f"Failed to sync repository at {local_path!r} to branch {branch!r}."
+                f"Failed to sync repository at {local_path!r} to branch {branch!r}. {git_reason(exc)}".strip()
             ) from None
 
     def list_branches(self, local_path):

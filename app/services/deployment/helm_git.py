@@ -20,6 +20,7 @@ import git
 import yaml
 
 from app.services.deployment.helm import ChartArchiveError, HelmChart, HelmError, load_chart_upload
+from app.services.git.github import git_reason
 from app.services.git.helpers import provider_for_git_source
 
 
@@ -45,11 +46,12 @@ def _fetched_clone(repository):
             raise HelmError(str(exc)) from None
     repo = git.Repo(repository.local_path)
     try:
-        repo.remote().fetch(tags=True, force=True)
-    except git.GitCommandError:
-        # git's message holds the remote URL, which holds the token.
+        provider_for_git_source(repository.git_source).origin(repo).fetch(tags=True, force=True)
+    except git.GitCommandError as exc:
+        # git's own message holds the remote URL, which holds the token.
         raise HelmError(
-            f"Couldn't fetch {repository.full_name}. Check the connection's token on Git Sources, then try again."
+            f"Couldn't fetch {repository.full_name}. Check the connection's token on Git Sources, then try again. "
+            f"{git_reason(exc)}".strip()
         ) from None
     return repo
 
