@@ -32,7 +32,27 @@
     <button type="submit" class="btn btn-ghost btn-sm">Run all steps again</button>
   </form>
   {% endif %}
+  {% if can_run and is_active %}
+  <button type="button" class="btn btn-outline btn-error btn-sm" onclick="document.getElementById('stop-run-dialog').showModal()">Stop run</button>
+  {% endif %}
 </div>
+{% if can_run and is_active %}
+<dialog id="stop-run-dialog" class="modal" aria-labelledby="stop-run-title">
+  <div class="modal-box">
+    <h2 class="text-xl font-semibold" id="stop-run-title">Stop this run?</h2>
+    <p class="mt-2 text-sm">No more steps start, and its builds and deploys still waiting in the queue are cancelled. One that is already going will finish, and what was already deployed stays as it is.</p>
+    {% if sequence_runs and sequence_runs[-1].id != run.id %}
+    <p class="mt-2 text-sm">{{ 'The workflows after it still run.' if run.sequence_on_failure == 'continue' else 'The workflows after it are skipped.' }}</p>
+    {% endif %}
+    <form method="POST" action="{{ url_for('workflows.stop_workflow_run', run_id=run.id) }}" class="modal-action">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <button type="button" class="btn btn-ghost btn-sm" onclick="this.closest('dialog').close()">Keep running</button>
+      <button type="submit" class="btn btn-error btn-sm">Stop run</button>
+    </form>
+  </div>
+  <form method="dialog" class="modal-backdrop"><button>close</button></form>
+</dialog>
+{% endif %}
 
 {% if run.status == 'waiting' %}
 <div role="status" class="alert mt-4 text-sm">

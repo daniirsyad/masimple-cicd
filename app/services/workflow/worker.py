@@ -18,7 +18,9 @@ from sqlalchemy.orm import joinedload
 from app.extensions import db
 from app.models import (
     BuildBatch,
+    DeploymentExecution,
     DeploymentRun,
+    ImageBuild,
     Object,
     PodCheck,
     Version,
@@ -27,9 +29,9 @@ from app.models import (
     WorkflowStepRun,
 )
 from app.services.build.prefill import compute_build_prefill
-from app.services.build.worker import enqueue_build_batch
+from app.services.build.worker import enqueue_build_batch, fail_queued_builds
 from app.services.deployment.pod_check import enqueue_pod_check
-from app.services.deployment.worker import enqueue_deployment_run
+from app.services.deployment.worker import enqueue_deployment_run, fail_queued_executions
 from app.services.discord.helpers import notify_awaiting_review as discord_notify_awaiting_review
 from app.services.discord.helpers import notify_run_finished as discord_notify_run_finished
 from app.services.telegram.helpers import notify_awaiting_review, notify_run_finished
@@ -227,6 +229,26 @@ def fail_active_runs(runs, reason):
     db.session.flush()
 
 
+def stop_run(run_id, reason):
+    """Ends a run and cancels its builds and deploys still in the queue, those
+    of all its step runs. What is already building or deploying finishes: it
+    can't be cut off safely. False if the run had already ended."""
+    run = WorkflowRun.query.filter_by(id=run_id).populate_existing().with_for_update().one()
+    if run.status not in ACTIVE_RUN_STATUSES:
+        db.session.rollback()
+        return False
+    batch_ids = [step_run.batch_id for step_run in run.step_runs if step_run.batch_id]
+    deployment_run_ids = [step_run.deployment_run_id for step_run in run.step_runs if step_run.deployment_run_id]
+    fail_active_runs([run], reason)
+    db.session.commit()  # first, so the orchestrator adds nothing after the cancelling below
+    if batch_ids:
+        fail_queued_builds(ImageBuild.batch_id.in_(batch_ids), reason)
+    if deployment_run_ids:
+        fail_queued_executions(DeploymentExecution.run_id.in_(deployment_run_ids), reason)
+    db.session.commit()
+    return True
+
+
 def _first_step(workflow_id):
     return WorkflowStep.query.filter_by(workflow_id=workflow_id, on_line=True).order_by(WorkflowStep.order).first()
 
@@ -382,6 +404,11 @@ def _start_step(run, step):
             # and the run would be queued again and start this step forever.
             db.session.commit()
             prefill = compute_build_prefill(builder_branches, additional_description=step.additional_description)
+            # That can take a while: don't go on if the run was stopped meanwhile.
+            db.session.refresh(run, with_for_update=True)
+            if run.status != "running":
+                db.session.rollback()
+                return
             object_names = [obj.name for obj in prefill["matched_objects"]] + prefill["new_object_names"]
 
             if step.require_review_before_build:

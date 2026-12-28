@@ -13,7 +13,8 @@ onPageReady(() => {
       fetch(pollUrl, { signal })
         .then((response) => response.json())
         .then((data) => {
-          if (data.snapshot === snapshot || refreshing) return;
+          // Not under the open Stop run dialog: the next poll tries again.
+          if (data.snapshot === snapshot || refreshing || document.querySelector("dialog[open]")) return;
           refreshing = true;
           refreshPage();
           // A failed refresh leaves this page showing: try again later.

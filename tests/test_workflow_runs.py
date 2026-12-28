@@ -19,7 +19,7 @@ from app.models import (
     WorkflowStep,
     WorkflowStepRun,
 )
-from app.services.workflow.worker import _tick
+from app.services.workflow.worker import _tick, stop_run
 
 
 @pytest.fixture
@@ -228,3 +228,82 @@ def test_says_which_builds_a_deploy_would_use(app, runner, ids):
         db.session.commit()
     html = runner.get(f"/workflows/runs/{ids['run']}").get_data(as_text=True)
     assert "The next deploy uses the newest builds: web 2.9.0." in html
+
+
+@pytest.fixture
+def looping(app, ids):
+    """A run going, with two step runs of the same step, as a run that kept
+    starting its first step again left them. The first batch has a build going."""
+    with app.app_context():
+        run = WorkflowRun(workflow_id=ids["workflow"], status="queued")
+        builder = Builder(name="api")
+        db.session.add_all([run, builder])
+        db.session.flush()
+        for statuses in (("running", "queued"), ("queued", "queued")):
+            batch = BuildBatch(bump_type="patch", status=statuses[0])
+            db.session.add(batch)
+            db.session.flush()
+            db.session.add_all(ImageBuild(batch_id=batch.id, builder_id=builder.id, branch_used="main", status=s) for s in statuses)
+            db.session.add(WorkflowStepRun(workflow_run_id=run.id, workflow_step_id=ids["steps"][0], step_order=0,
+                                           step_type="build", status="running", batch_id=batch.id))
+        # Someone else's, in the same queues.
+        other = BuildBatch(bump_type="patch", status="queued")
+        db.session.add(other)
+        db.session.flush()
+        db.session.add(ImageBuild(batch_id=other.id, builder_id=builder.id, branch_used="other", status="queued"))
+        db.session.commit()
+        return run.id
+
+
+def test_stop_ends_the_run_and_cancels_only_its_own_queue(app, runner, looping):
+    assert "Stop this run?" in runner.get(f"/workflows/runs/{looping}").get_data(as_text=True)
+    page = runner.post(f"/workflows/runs/{looping}/stop", follow_redirects=True).get_data(as_text=True)
+    assert "Run stopped." in page and "Stopped by" in page and "Stop this run?" not in page
+    with app.app_context():
+        run = db.session.get(WorkflowRun, looping)
+        assert run.status == "failed" and {s.status for s in run.step_runs} == {"failed"}
+        builds = [(b.branch_used, b.status) for b in ImageBuild.query]
+        assert sorted(builds) == [("main", "failed")] * 3 + [("main", "running"), ("other", "queued")]
+        before = WorkflowStepRun.query.count()
+        _tick(app)
+        assert WorkflowStepRun.query.count() == before
+    assert "already ended" in runner.post(f"/workflows/runs/{looping}/stop", follow_redirects=True).get_data(as_text=True)
+
+
+def test_stop_cancels_queued_deploys(app, runner, ids):
+    _retry(runner, ids["run"])
+    with app.app_context():
+        _tick(app)
+        run_id = WorkflowRun.query.filter_by(retry_of_id=ids["run"]).one().id
+        assert DeploymentExecution.query.filter_by(status="queued").count() == 1
+    runner.post(f"/workflows/runs/{run_id}/stop")
+    with app.app_context():
+        assert DeploymentExecution.query.filter_by(status="queued").count() == 0
+
+
+def test_stop_needs_the_run_permission(app, perm_client, looping):
+    client = perm_client("workflow.view", "workflow.manage")
+    assert "Stop run" not in client.get(f"/workflows/runs/{looping}").get_data(as_text=True)
+    assert client.post(f"/workflows/runs/{looping}/stop").status_code == 403
+
+
+def test_stopped_while_reading_git_starts_nothing(app, ids, monkeypatch):
+    import app.services.workflow.worker as worker
+
+    with app.app_context():
+        step = db.session.get(WorkflowStep, ids["steps"][0])
+        step.step_type, step.auto_generate_build_metadata, step.require_review_before_build = "build", True, False
+        run = WorkflowRun(workflow_id=ids["workflow"], status="queued")
+        db.session.add(run)
+        db.session.commit()
+        monkeypatch.setattr(worker, "resolve_step_builders", lambda step: [Builder(name="api", default_branch="main")])
+        monkeypatch.setattr(Builder, "missing_links", lambda self: [])
+
+        def slow_git(*args, **kwargs):
+            assert stop_run(run.id, "Stopped by someone.")
+
+        monkeypatch.setattr(worker, "compute_build_prefill", slow_git)
+        _tick(app)
+        db.session.refresh(run)
+        assert run.status == "failed"
+        assert BuildBatch.query.count() == 0

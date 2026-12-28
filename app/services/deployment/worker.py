@@ -188,7 +188,10 @@ def fail_queued_executions(condition, reason):
     called by the manifest/server delete routes before they unlink it.
     Commits via _update_run_status (which also skips the rest of each run).
     """
-    executions = DeploymentExecution.query.filter(DeploymentExecution.status == "queued", condition).all()
+    # Locked: one the worker claims at this moment is left to it.
+    executions = (
+        DeploymentExecution.query.filter(DeploymentExecution.status == "queued", condition).with_for_update().all()
+    )
     for execution in executions:
         execution.status = "failed"
         execution.log = reason + "\n"

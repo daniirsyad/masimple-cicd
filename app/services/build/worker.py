@@ -107,7 +107,8 @@ def fail_queued_builds(condition, reason):
     worker never claims a build it can't run. Running builds finish or fail
     on their own. Commits via _update_batch_status.
     """
-    builds = ImageBuild.query.filter(ImageBuild.status == "queued", condition).all()
+    # Locked: one the worker claims at this moment is left to it.
+    builds = ImageBuild.query.filter(ImageBuild.status == "queued", condition).with_for_update().all()
     for build in builds:
         build.status = "failed"
         build.build_log = reason + "\n"

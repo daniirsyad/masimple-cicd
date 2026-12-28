@@ -33,6 +33,7 @@ from app.services.workflow.worker import (
     fail_active_runs,
     reject_awaiting_step,
     skip_waiting_runs,
+    stop_run,
 )
 from app.utils.decorators import permission_required
 from app.utils.logger import log_activity
@@ -682,6 +683,23 @@ def retry_run(run_id):
     )
     flash(f"Running again from step {number}.", "success")
     return redirect(url_for("workflows.view_run", run_id=retry.id))
+
+
+@workflows_bp.route("/runs/<uuid:run_id>/stop", methods=["POST"])
+@permission_required("workflow.run")
+def stop_workflow_run(run_id):
+    run = _run_or_404(run_id)
+    if not stop_run(run.id, f"Stopped by {current_user.username}."):
+        flash("This run had already ended.", "info")
+        return redirect(url_for("workflows.view_run", run_id=run_id))
+    log_activity(
+        action="STOP_WORKFLOW_RUN",
+        target_type="workflow_run",
+        target_id=str(run_id),
+        description=f"Stopped a run of workflow '{run.workflow_label}'",
+    )
+    flash("Run stopped. Its waiting builds and deploys were cancelled; one already going will still finish.", "success")
+    return redirect(url_for("workflows.view_run", run_id=run_id))
 
 
 def _awaiting_review_step_run_or_404(step_run_id):
