@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
+from app.blueprints.workflows.runs import describe_runs
 from app.extensions import db
 from app.models import (
     BuildBatch,
@@ -268,6 +269,18 @@ def test_stop_ends_the_run_and_cancels_only_its_own_queue(app, runner, looping):
         _tick(app)
         assert WorkflowStepRun.query.count() == before
     assert "already ended" in runner.post(f"/workflows/runs/{looping}/stop", follow_redirects=True).get_data(as_text=True)
+
+
+def test_a_step_started_many_times_is_shown_once(app, runner, ids, looping):
+    runner.post(f"/workflows/runs/{looping}/stop")
+    page = runner.get(f"/workflows/runs/{looping}").get_data(as_text=True)
+    assert "Started 2 times" in page
+    assert re.findall(r'aria-label="Step (\d)', page) == ["1", "2", "3"]
+    with app.test_request_context():
+        run = db.session.get(WorkflowRun, looping)
+        [described] = describe_runs([run], run.workflow.line_steps.all())
+        assert [step["status"] for step in described["steps"]] == ["failed", "todo", "todo"]
+    assert "Running again from step 1." in _retry(runner, looping)
 
 
 def test_stop_cancels_queued_deploys(app, runner, ids):

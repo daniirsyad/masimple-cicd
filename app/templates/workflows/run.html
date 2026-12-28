@@ -126,6 +126,7 @@
           {% if step.status == 'kept' %}
           <p class="wfc-say">It worked before, so this run started after it.</p>
           {% endif %}
+          {% if step.times and step.times > 1 %}<p class="wfc-say">Started {{ step.times }} times. This is the last one.</p>{% endif %}
           {% if step.error %}<p class="wrap-anywhere">{{ step.error }}</p>{% endif %}
           {% if step['items'] %}
           <ul class="wfr-items">

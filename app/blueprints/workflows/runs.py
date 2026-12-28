@@ -16,7 +16,7 @@ from app.models import (
 )
 from app.services.deployment.resolver import UnresolvedPlaceholderError, resolve_manifest, split_image_ref
 from app.services.workflow.resolver import resolve_step_manifests
-from app.services.workflow.worker import ACTIVE_RUN_STATUSES, retry_step
+from app.services.workflow.worker import ACTIVE_RUN_STATUSES, last_tries, retry_step
 from app.utils.timezone import took
 
 STEP_NAMES = {"build": "Build", "deploy": "Deploy", "check": "Check pods"}
@@ -123,6 +123,11 @@ def describe_runs(runs, line, details=False):
         .order_by(WorkflowStepRun.step_order, WorkflowStepRun.created_at)
     ):
         step_runs[step_run.workflow_run_id].append(step_run)
+    times = {}
+    for run_id, rows in step_runs.items():
+        tries = last_tries(rows)
+        step_runs[run_id] = [step_run for step_run, _times in tries]
+        times.update({step_run.id: started for step_run, started in tries})
     items = _items([s for rows in step_runs.values() for s in rows if details or s.status == "failed"])
     retries = {run.retry_of_id: run for run in WorkflowRun.query.filter(WorkflowRun.retry_of_id.in_(step_runs))}
 
@@ -137,6 +142,7 @@ def describe_runs(runs, line, details=False):
                 "type": row.step_type,
                 "status": row.status,
                 "title": _title(row),
+                "times": times[row.id],
                 "error": row.error,
                 "reason": _reason(row, items[row.id]) if row.status == "failed" else None,
                 "items": items.get(row.id, []),

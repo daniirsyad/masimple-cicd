@@ -87,9 +87,19 @@ def enqueue_workflow_run(workflow, triggered_by):
     return run
 
 
+def last_tries(step_runs):
+    """[(step run, times started)], one per step: its last try. An earlier
+    version could start one step hundreds of times in a single run."""
+    tries: dict = {}
+    for step_run in step_runs:
+        tries.setdefault((step_run.workflow_step_id, step_run.step_order), []).append(step_run)
+    return [(same[-1], len(same)) for same in tries.values()]
+
+
 def retry_step(run, step_runs, line):
     """The WorkflowStep a run that failed can be run again from, or None.
-    `step_runs` and `line` (the workflow's steps now) are both in run order.
+    `step_runs` (from last_tries) and `line` (the workflow's steps now) are
+    both in run order.
     Everything up to the failed step must still be the same steps in the same
     order, or "the steps before it already worked" isn't true any more.
     """
@@ -114,7 +124,7 @@ def enqueue_run_retry(run_id, triggered_by):
     if existing is not None:
         db.session.rollback()
         return existing, False
-    step_runs = run.step_runs.all()
+    step_runs = [step_run for step_run, _times in last_tries(run.step_runs.order_by(WorkflowStepRun.created_at).all())]
     step = retry_step(run, step_runs, run.workflow.line_steps.all() if run.workflow else [])
     if step is None:
         db.session.rollback()
