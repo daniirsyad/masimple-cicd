@@ -1411,7 +1411,8 @@ html.sidebar-no-anim #app-sidebar details::details-content {
   background: var(--land);
   box-shadow: 0 0 0 7px color-mix(in oklab, var(--land) 45%, var(--sea));
 }
-.map-land > header { width: var(--inner); padding: 12px 6px 10px; }
+.map-land > header { width: var(--inner); padding: 12px 6px 10px; cursor: move; }
+.map-panning .map-land > header { cursor: grabbing; }
 .map-land h2 { font-size: 29px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
 .map-land header p { font-size: 15px; }
 .map-reason { display: block; font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
@@ -1443,6 +1444,14 @@ html.sidebar-no-anim #app-sidebar details::details-content {
 .map-card.map-dim { opacity: 0.22; }
 .map-card.map-dim:focus-visible { opacity: 1; }
 .map-lost .map-plots { opacity: 0.6; }
+/* An app that wasn't deployed from here: grey, dashed, only to look at. */
+.map-free {
+  --pod: color-mix(in oklab, var(--color-base-content) 42%, var(--plot));
+  --pod-l: color-mix(in oklab, var(--color-base-content) 68%, var(--plot));
+  --pod-r: color-mix(in oklab, var(--color-base-content) 55%, var(--plot));
+}
+.map-card.map-free { border-style: dashed; background: color-mix(in oklab, var(--plot) 55%, transparent); }
+.map-card.map-free .map-big { color: var(--quiet); }
 .map-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .map-name, .map-version { font: 650 20px/1.25 var(--font-display); overflow-wrap: anywhere; }
 .map-version { flex: none; max-width: 50%; }
@@ -1517,6 +1526,7 @@ html.sidebar-no-anim #app-sidebar details::details-content {
   .map-board { position: static; transform: none !important; }
   .map-land { position: static; width: auto; margin-bottom: 26px; }
   .map-land > header, .map-plots { width: auto; }
+  .map-land > header { cursor: auto; }
   .map-plot { width: 100%; }
   .map-cards { grid-template-columns: minmax(0, 1fr); }
   .map-panel { position: fixed; inset: auto 0 0; z-index: 30; width: auto; max-height: 72vh; border-radius: 18px 18px 0 0; box-shadow: 0 0 0 100vmax #0006; }

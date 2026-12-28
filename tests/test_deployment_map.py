@@ -149,6 +149,28 @@ def test_live_pods_and_address(app, perm_client, deployed, cluster):
     assert live["urls"] == ["https://shop.example.test"]
 
 
+def _workload(name, namespace, image="org/x:v1.2.3", **labels):
+    return {"kind": "Deployment", "metadata": {"name": name, "namespace": namespace, "labels": labels},
+            "spec": {"replicas": 0, "template": {"spec": {"containers": [{"image": image}]}}}}
+
+
+def test_live_lists_apps_not_deployed_from_here(app, perm_client, deployed, cluster):
+    chart = {"app.kubernetes.io/instance": "monitoring"}
+    cluster["items"] += [
+        _workload("web", "else"),  # our app's name, in a namespace we didn't deploy it to
+        _workload("grafana", "ops", **chart), _workload("agent", "ops", image="org/agent:2.0.0", **chart),
+        _workload("pinned", "ops", image="org/x@sha256:abc"),
+        _workload("coredns", "kube-system"),
+    ]
+    live = _live(app, perm_client, deployed)
+    assert list(live["apps"]) == [deployed["manifest"]]
+    assert [(o["namespace"], o["name"], o["version"], [w["name"] for w in o["workloads"]]) for o in live["others"]] == [
+        ("else", "web", "1.2.3", ["web"]),
+        ("ops", "monitoring", "", ["grafana", "agent"]),
+        ("ops", "pinned", "", ["pinned"]),
+    ]
+
+
 def test_live_says_why_a_pod_fails(app, perm_client, deployed, cluster):
     cluster["items"] = _items(CRASHING, host="*.example.test")
     live = _live(app, perm_client, deployed)["apps"][deployed["manifest"]]

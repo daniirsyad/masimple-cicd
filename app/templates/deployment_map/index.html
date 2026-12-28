@@ -12,6 +12,9 @@
       <label><input type="radio" name="kind" value="bad" />Needs a look</label>
       <label><input type="radio" name="kind" value="behind" />Behind</label>
     </div>
+    <label class="flex cursor-pointer items-center gap-2 text-sm" data-map-others hidden>
+      <input type="checkbox" class="toggle toggle-sm" checked />Show apps not managed here
+    </label>
   </div>
   <div class="map-sea mt-4">
     <div class="map-board">
@@ -23,6 +26,7 @@
       <button type="button" class="btn btn-ghost btn-sm" data-zoom="out" aria-label="Zoom out">&minus;</button>
       <button type="button" class="btn btn-ghost btn-sm" data-zoom="all">Show all</button>
       <button type="button" class="btn btn-ghost btn-sm" data-zoom="in" aria-label="Zoom in">+</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-zoom="tidy" title="Put the clusters back in rows" hidden>Tidy up</button>
     </div>
     <div class="map-key" data-map-key></div>
     <aside class="map-panel" aria-label="App details" data-map-panel hidden></aside>

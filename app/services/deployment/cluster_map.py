@@ -19,12 +19,15 @@ from app.services.deployment.kubernetes_provider import (
     WORKLOAD_KINDS,
     workload_readiness,
 )
+from app.services.deployment.resolver import short_version, split_image_ref
 
 READ_TTL_SECONDS = 3
 # A cluster that didn't answer isn't asked again for this long: each try holds
 # a web thread until it times out.
 FAILED_TTL_SECONDS = 30
 SHAPES_KEPT = 500
+# The cluster's own parts, not apps someone forgot about.
+SYSTEM_NAMESPACES = {"kube-system", "kube-public", "kube-node-lease"}
 HOST_PATTERN = re.compile(r"[a-z0-9]([a-z0-9.-]*[a-z0-9])?", re.I)
 
 WAITING_WORDS = {
@@ -109,17 +112,16 @@ def _matches(selector, labels):
     return bool(selector) and all(labels.get(key) == value for key, value in selector.items())
 
 
-def _addresses(items, namespace, labels):
-    """The Ingress addresses that lead to pods with these labels."""
+def _addresses(items, labels):
+    """The Ingress addresses that lead to pods with these labels, in one namespace's items."""
     services = {
         item["metadata"]["name"]
         for item in items
-        if item.get("kind") == "Service" and item["metadata"].get("namespace") == namespace
-        and _matches((item.get("spec") or {}).get("selector"), labels)
+        if item.get("kind") == "Service" and _matches((item.get("spec") or {}).get("selector"), labels)
     }
     urls = []
     for item in items:
-        if item.get("kind") != "Ingress" or item["metadata"].get("namespace") != namespace:
+        if item.get("kind") != "Ingress":
             continue
         spec = item.get("spec") or {}
         secure = {host for tls in spec.get("tls") or [] for host in tls.get("hosts") or []}
@@ -132,7 +134,7 @@ def _addresses(items, namespace, labels):
     return urls
 
 
-def _describe(shape, items, by_name):
+def _describe(shape, by_namespace, by_name):
     workloads, urls = [], []
     for kind, name, namespace in shape.workloads:
         found = by_name.get((kind, namespace or "default", name))
@@ -140,16 +142,14 @@ def _describe(shape, items, by_name):
         pods = []
         if found is not None:
             spec = found.get("spec") or {}
-            own = found["metadata"].get("namespace")
+            items = by_namespace[found["metadata"].get("namespace")]
             selector = (spec.get("selector") or {}).get("matchLabels") or {}
             for item in items:
-                if item.get("kind") == "Pod" and item["metadata"].get("namespace") == own and _matches(
-                    selector, item["metadata"].get("labels") or {}
-                ):
+                if item.get("kind") == "Pod" and _matches(selector, item["metadata"].get("labels") or {}):
                     pod = _pod(item)
                     if pod:
                         pods.append(pod)
-            urls += _addresses(items, own, ((spec.get("template") or {}).get("metadata") or {}).get("labels") or {})
+            urls += _addresses(items, ((spec.get("template") or {}).get("metadata") or {}).get("labels") or {})
         pods.sort(key=lambda pod: pod["name"])
         failing = next((pod for pod in pods if pod["state"] == "failing"), None)
         workloads.append({
@@ -160,13 +160,42 @@ def _describe(shape, items, by_name):
     return {"namespace": shape.namespace, "workloads": workloads, "urls": list(dict.fromkeys(urls))}
 
 
+def _others(items, by_namespace, by_name, ours):
+    """The apps on the cluster that no manifest here has deployed (`ours`: the
+    workloads that one has). What a Helm chart installed together is one app."""
+    groups: dict = {}
+    for item in items:
+        metadata = item["metadata"]
+        namespace, name = metadata.get("namespace"), metadata.get("name")
+        if item.get("kind") not in WORKLOAD_KINDS or namespace in SYSTEM_NAMESPACES:
+            continue
+        if (item["kind"], namespace, name) not in ours:
+            app = (metadata.get("labels") or {}).get("app.kubernetes.io/instance") or name
+            groups.setdefault((namespace, app), []).append(item)
+    others = []
+    for (namespace, app), found in sorted(groups.items()):
+        shape = Shape(namespace, [(item["kind"], item["metadata"]["name"], namespace) for item in found])
+        images = {
+            container.get("image") or ""
+            for item in found
+            for container in (((item.get("spec") or {}).get("template") or {}).get("spec") or {}).get("containers") or []
+        }
+        versions = {short_version(image) for image in images if "@" not in image and split_image_ref(image)[1]}
+        others.append({
+            "name": app, "version": versions.pop() if len(versions) == 1 else "",
+            **_describe(shape, by_namespace, by_name),
+        })
+    return others
+
+
 _reads: dict = {}  # server id -> (when it goes stale, answer)
 _reading: set = set()
 _lock = threading.Lock()
 
 
 def read_cluster(server, executions):
-    """{"apps": {manifest id: ...}, "error": None or why it couldn't be read}.
+    """{"apps": {manifest id: ...}, "others": [apps not deployed from here],
+    "error": None or why it couldn't be read ("others" is then left out)}.
 
     None when someone else is reading this cluster and there's no earlier
     answer yet: ask again shortly, rather than hold a second web thread.
@@ -195,7 +224,11 @@ def _read(provider, executions):
     shapes = shapes_for(executions)
     items = provider.everything_running()
     by_name = {(i.get("kind"), i["metadata"].get("namespace"), i["metadata"].get("name")): i for i in items}
+    by_namespace: dict = {}
+    for item in items:
+        by_namespace.setdefault(item["metadata"].get("namespace"), []).append(item)
     apps = {}
+    ours: set = set()
     for execution in executions:
         shape = shapes[execution.id]
         if execution.helm_release_name and execution.id not in _shapes:
@@ -210,5 +243,6 @@ def _read(provider, executions):
                 }
                 continue
             shape = _remember(execution.id, _shape_from_yaml(text, execution.helm_namespace))
-        apps[str(execution.manifest_id)] = _describe(shape, items, by_name)
-    return {"apps": apps, "error": None}
+        apps[str(execution.manifest_id)] = _describe(shape, by_namespace, by_name)
+        ours.update((kind, namespace or "default", name) for kind, name, namespace in shape.workloads)
+    return {"apps": apps, "others": _others(items, by_namespace, by_name, ours), "error": None}
