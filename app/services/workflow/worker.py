@@ -35,6 +35,7 @@ from app.services.discord.helpers import notify_run_finished as discord_notify_r
 from app.services.telegram.helpers import notify_awaiting_review, notify_run_finished
 from app.services.workflow.resolver import resolve_step_builders, resolve_step_manifests
 from app.utils.error_logger import log_error
+from app.utils.leader import become_leader
 from app.utils.runtime import is_werkzeug_reloader_parent, start_worker_thread
 
 POLL_INTERVAL_SECONDS = 2
@@ -44,6 +45,10 @@ DEPLOY_TERMINAL_STATUSES = {"success", "failed", "partial_failure"}
 CHECK_TERMINAL_STATUSES = {"success", "failed"}
 # A run in one of these hasn't finished yet.
 ACTIVE_RUN_STATUSES = {"waiting", "queued", "running"}
+
+# Advisory lock: one orchestrator app-wide (app/utils/leader.py). It's what
+# lets _check_current_step tell an interrupted start from one still going.
+WORKFLOW_LEADER_LOCK_KEY = 917_442_105
 
 _worker_started = False
 _worker_lock = threading.Lock()
@@ -240,6 +245,11 @@ def finish_step(run, step, success):
     whether that's a real BuildBatch/DeploymentRun finishing (see
     _check_current_step) or a step that couldn't even be started (see
     _fail_step). Decides whether the run stops here or moves on.
+
+    Moving on means queued at the next step, which the orchestrator then
+    starts: saved in one commit with the caller's own step_run change, so a
+    worker that stops here loses nothing, and a web request (reject) never
+    starts a step itself.
     """
     if not success:
         run.has_failed_step = True
@@ -259,8 +269,9 @@ def finish_step(run, step, success):
         notify_run_finished(run)
         discord_notify_run_finished(run)
     else:
+        run.current_step_id = next_step.id
+        run.status = "queued"
         db.session.commit()
-        _start_step(run, next_step)
 
 
 def approve_awaiting_step(step_run, bump_type, change_type_id, object_names_text, description, requested_by):
@@ -309,7 +320,6 @@ def reject_awaiting_step(step_run, reason="Rejected by reviewer."):
     step_run.status = "failed"
     step_run.error = reason
     step_run.finished_at = datetime.utcnow()
-    db.session.commit()
     finish_step(run, step, success=False)
 
 
@@ -368,6 +378,9 @@ def _start_step(run, step):
         builder_branches = [(builder, builder.default_branch) for builder in builders]
 
         if step.auto_generate_build_metadata:
+            # Saved first: a failed git sync in there rolls the session back,
+            # and the run would be queued again and start this step forever.
+            db.session.commit()
             prefill = compute_build_prefill(builder_branches, additional_description=step.additional_description)
             object_names = [obj.name for obj in prefill["matched_objects"]] + prefill["new_object_names"]
 
@@ -462,7 +475,21 @@ def _check_current_step(run):
         .order_by(WorkflowStepRun.created_at.desc())
         .first()
     )
-    if step_run is None or step_run.status != "running":
+    if step_run is None:
+        # Only one orchestrator runs, and it isn't starting this step now, so
+        # an earlier start was cut off (worker restarted, or an error). Not
+        # started again by itself: its build or deploy may already be queued.
+        _fail_step(
+            run, run.current_step,
+            "Interrupted while this step was starting. Check that its build or deploy isn't already going, then run it again.",
+        )
+        return
+    if step_run.status == "awaiting_review":
+        return
+    if step_run.status != "running":
+        # Left between two steps by a version that saved them separately.
+        fail_active_runs([run], "Interrupted between two steps.")
+        db.session.commit()
         return
 
     if step_run.batch_id is not None:
@@ -484,7 +511,6 @@ def _check_current_step(run):
     success = underlying_status == "success"
     step_run.status = "success" if success else "failed"
     step_run.finished_at = datetime.utcnow()
-    db.session.commit()
 
     step = WorkflowStep.query.get(step_run.workflow_step_id)
     finish_step(run, step, success)
@@ -507,31 +533,38 @@ def _tick(app):
     for the same step. SKIP LOCKED means a process that loses the race
     simply skips that row this tick rather than blocking or double-acting
     on it — by its next tick the row's status has already moved on.
+    Row locks end at the first commit, though, so _poll_loop also makes sure
+    only one process runs this at all (WORKFLOW_LEADER_LOCK_KEY).
     """
     with app.app_context():
         _release_waiting_runs()
-        queued_runs = WorkflowRun.query.filter_by(status="queued").with_for_update(skip_locked=True).all()
-        for run in queued_runs:
-            # Set already on a run that carries on from a failed one.
-            step = run.current_step or _first_step(run.workflow_id)
-            if step is None:
-                run.status = "success"
-                run.started_at = datetime.utcnow()
-                run.finished_at = datetime.utcnow()
-                db.session.commit()
-                notify_run_finished(run)
-                discord_notify_run_finished(run)
-            else:
-                _start_step(run, step)
-
+        # Running ones first, so the step after one that just finished starts in this same tick.
         running_runs = WorkflowRun.query.filter_by(status="running").with_for_update(skip_locked=True).all()
         for run in running_runs:
-            _check_current_step(run)
+            if run.status == "running":  # each commit re-reads it: may have been stopped meanwhile
+                _check_current_step(run)
+
+        queued_runs = WorkflowRun.query.filter_by(status="queued").with_for_update(skip_locked=True).all()
+        for run in queued_runs:
+            # Again while a step that couldn't start moved the run on to its next one.
+            while run.status == "queued":
+                # Set already on a run between steps, or carrying on from a failed one.
+                step = run.current_step or _first_step(run.workflow_id)
+                if step is None:
+                    run.status = "success"
+                    run.started_at = datetime.utcnow()
+                    run.finished_at = datetime.utcnow()
+                    db.session.commit()
+                    notify_run_finished(run)
+                    discord_notify_run_finished(run)
+                else:
+                    _start_step(run, step)
 
         db.session.remove()
 
 
 def _poll_loop(app):
+    become_leader(app, WORKFLOW_LEADER_LOCK_KEY)
     while True:
         try:
             _tick(app)
